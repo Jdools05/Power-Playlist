@@ -1,0 +1,9 @@
+/**
+ * Barrel export for all Pinia stores.
+ * Import stores from here for cleaner imports.
+ */
+
+export { usePlaylistsStore } from './playlistsStore';
+export { useSongsStore } from './songsStore';
+export { useClassesStore } from './classesStore';
+export { useTagsStore } from './tagsStore';

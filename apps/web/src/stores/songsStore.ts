@@ -1,0 +1,240 @@
+/**
+ * Pinia store for managing songs and choreographies.
+ * 
+ * This store handles CRUD operations for songs and their associated
+ * choreographies, syncing with Dexie.js for offline persistence.
+ */
+
+import { defineStore } from 'pinia';
+import { ref } from 'vue';
+import { db } from '../db';
+import type { Song, Choreography, CreateSongInput, CreateChoreographyInput } from '../types';
+import { LIMITS, LIMIT_MESSAGES } from '../constants';
+
+export const useSongsStore = defineStore('songs', () => {
+  // Reactive state
+  const songs = ref<Song[]>([]);
+  const choreographies = ref<Choreography[]>([]);
+  const isLoading = ref(false);
+  const error = ref<string | null>(null);
+
+  /**
+   * Load all songs from the database into the store.
+   */
+  async function loadSongs(): Promise<void> {
+    isLoading.value = true;
+    error.value = null;
+    try {
+      songs.value = await db.songs.toArray();
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : 'Failed to load songs';
+      console.error('Failed to load songs:', e);
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /**
+   * Load all choreographies from the database.
+   */
+  async function loadChoreographies(): Promise<void> {
+    try {
+      choreographies.value = await db.choreographies.toArray();
+    } catch (e) {
+      console.error('Failed to load choreographies:', e);
+    }
+  }
+
+  /**
+   * Load both songs and choreographies.
+   */
+  async function loadAll(): Promise<void> {
+    await Promise.all([loadSongs(), loadChoreographies()]);
+  }
+
+  /**
+   * Add a new song to the database and store.
+   */
+  async function addSong(input: CreateSongInput): Promise<number | undefined> {
+    error.value = null;
+    
+    // Check limit
+    if (songs.value.length >= LIMITS.MAX_SONGS) {
+      error.value = LIMIT_MESSAGES.SONGS;
+      throw new Error(error.value);
+    }
+    
+    try {
+      const now = new Date();
+      const id = await db.songs.add({
+        ...input,
+        tagIds: input.tagIds || [],
+        createdAt: now,
+        updatedAt: now,
+      });
+      await loadSongs();
+      return id;
+    } catch (e) {
+      if (!error.value) {
+        error.value = e instanceof Error ? e.message : 'Failed to add song';
+      }
+      console.error('Failed to add song:', e);
+      throw e;
+    }
+  }
+
+  /**
+   * Update an existing song.
+   */
+  async function updateSong(id: number, updates: Partial<CreateSongInput>): Promise<void> {
+    error.value = null;
+    try {
+      await db.songs.update(id, {
+        ...updates,
+        updatedAt: new Date(),
+      });
+      await loadSongs();
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : 'Failed to update song';
+      console.error('Failed to update song:', e);
+    }
+  }
+
+  /**
+   * Delete a song and all its associated choreographies.
+   */
+  async function deleteSong(id: number): Promise<void> {
+    error.value = null;
+    try {
+      // Use a transaction to ensure atomic deletion
+      await db.transaction('rw', [db.songs, db.choreographies], async () => {
+        // Delete all choreographies for this song
+        await db.choreographies.where('songId').equals(id).delete();
+        // Delete the song
+        await db.songs.delete(id);
+      });
+      await loadAll();
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : 'Failed to delete song';
+      console.error('Failed to delete song:', e);
+    }
+  }
+
+  /**
+   * Add a choreography to a song.
+   */
+  async function addChoreography(input: CreateChoreographyInput): Promise<number | undefined> {
+    error.value = null;
+    
+    // Check limit per song
+    const existingCount = choreographies.value.filter(c => c.songId === input.songId).length;
+    if (existingCount >= LIMITS.MAX_CHOREOGRAPHIES_PER_SONG) {
+      error.value = LIMIT_MESSAGES.CHOREOGRAPHIES;
+      throw new Error(error.value);
+    }
+    
+    try {
+      const now = new Date();
+      const id = await db.choreographies.add({
+        ...input,
+        createdAt: now,
+        updatedAt: now,
+      });
+      await loadChoreographies();
+      return id;
+    } catch (e) {
+      if (!error.value) {
+        error.value = e instanceof Error ? e.message : 'Failed to add choreography';
+      }
+      console.error('Failed to add choreography:', e);
+      throw e;
+    }
+  }
+
+  /**
+   * Update a choreography.
+   */
+  async function updateChoreography(
+    id: number,
+    updates: Partial<CreateChoreographyInput>
+  ): Promise<void> {
+    error.value = null;
+    try {
+      await db.choreographies.update(id, {
+        ...updates,
+        updatedAt: new Date(),
+      });
+      await loadChoreographies();
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : 'Failed to update choreography';
+      console.error('Failed to update choreography:', e);
+    }
+  }
+
+  /**
+   * Delete a choreography by ID.
+   */
+  async function deleteChoreography(id: number): Promise<void> {
+    error.value = null;
+    try {
+      await db.choreographies.delete(id);
+      await loadChoreographies();
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : 'Failed to delete choreography';
+      console.error('Failed to delete choreography:', e);
+    }
+  }
+
+  /**
+   * Get a song by ID.
+   */
+  function getSongById(id: number): Song | undefined {
+    return songs.value.find(s => s.id === id);
+  }
+
+  /**
+   * Get all choreographies for a specific song.
+   */
+  function getChoreographiesForSong(songId: number): Choreography[] {
+    return choreographies.value.filter(c => c.songId === songId);
+  }
+
+  /**
+   * Computed: Get songs filtered by class ID.
+   */
+  function getSongsByClassId(classId: number): Song[] {
+    return songs.value.filter(s => s.classIds.includes(classId));
+  }
+
+  /**
+   * Format duration from seconds to MM:SS string.
+   */
+  function formatDuration(seconds: number): string {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  }
+
+  return {
+    // State
+    songs,
+    choreographies,
+    isLoading,
+    error,
+    // Actions
+    loadSongs,
+    loadChoreographies,
+    loadAll,
+    addSong,
+    updateSong,
+    deleteSong,
+    addChoreography,
+    updateChoreography,
+    deleteChoreography,
+    // Getters
+    getSongById,
+    getChoreographiesForSong,
+    getSongsByClassId,
+    formatDuration,
+  };
+});

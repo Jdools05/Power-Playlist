@@ -1,0 +1,190 @@
+<!--
+  PlaylistList.vue
+  
+  Displays a list of all playlists with options to edit, delete,
+  or view playlist details. Emits events for parent handling.
+-->
+<script setup lang="ts">
+import { computed } from 'vue';
+import { usePlaylistsStore } from '../stores';
+import type { Playlist } from '../types';
+
+// Store references
+const playlistsStore = usePlaylistsStore();
+
+// Events emitted to parent component
+const emit = defineEmits<{
+  (e: 'edit', playlist: Playlist): void;
+  (e: 'select', playlist: Playlist): void;
+}>();
+
+// Computed list of playlists sorted by most recently updated
+const sortedPlaylists = computed(() => {
+  return [...playlistsStore.playlists].sort(
+    (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+  );
+});
+
+/**
+ * Handle playlist deletion with confirmation.
+ */
+async function handleDelete(playlist: Playlist) {
+  if (playlist.id && confirm(`Delete playlist "${playlist.name}"?`)) {
+    await playlistsStore.deletePlaylist(playlist.id);
+  }
+}
+
+/**
+ * Get song count for a playlist.
+ */
+function getSongCount(playlist: Playlist): number {
+  return playlist.songIds.length;
+}
+
+/**
+ * Get formatted duration for a playlist.
+ */
+function getDuration(playlist: Playlist): string {
+  if (!playlist.id) return '0:00';
+  return playlistsStore.formatPlaylistDuration(playlist.id);
+}
+</script>
+
+<template>
+  <div class="playlist-list">
+    <h2>My Playlists</h2>
+    
+    <!-- Loading state -->
+    <div v-if="playlistsStore.isLoading" class="loading">
+      Loading playlists...
+    </div>
+    
+    <!-- Error state -->
+    <div v-else-if="playlistsStore.error" class="error">
+      {{ playlistsStore.error }}
+    </div>
+    
+    <!-- Empty state -->
+    <div v-else-if="sortedPlaylists.length === 0" class="empty">
+      <p>No playlists yet. Create your first playlist!</p>
+    </div>
+    
+    <!-- Playlist cards -->
+    <div v-else class="playlists">
+      <div
+        v-for="playlist in sortedPlaylists"
+        :key="playlist.id"
+        class="playlist-card"
+        @click="emit('select', playlist)"
+      >
+        <div class="playlist-info">
+          <h3>{{ playlist.name }}</h3>
+          <p v-if="playlist.description" class="description">
+            {{ playlist.description }}
+          </p>
+          <div class="meta">
+            <span>{{ getSongCount(playlist) }} songs</span>
+            <span>•</span>
+            <span>{{ getDuration(playlist) }}</span>
+          </div>
+        </div>
+        
+        <div class="playlist-actions" @click.stop>
+          <button class="btn-icon" @click="emit('edit', playlist)" title="Edit">
+            ✏️
+          </button>
+          <button class="btn-icon" @click="handleDelete(playlist)" title="Delete">
+            🗑️
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.playlist-list {
+  padding: 1rem;
+}
+
+h2 {
+  margin-bottom: 1rem;
+  color: #333;
+}
+
+.loading,
+.error,
+.empty {
+  padding: 2rem;
+  text-align: center;
+  color: #666;
+}
+
+.error {
+  color: #e74c3c;
+}
+
+.playlists {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.playlist-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem;
+  background: #f8f9fa;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.1s;
+}
+
+.playlist-card:hover {
+  background: #e9ecef;
+  transform: translateX(4px);
+}
+
+.playlist-info {
+  flex: 1;
+}
+
+.playlist-info h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.1rem;
+  color: #2c3e50;
+}
+
+.description {
+  margin: 0 0 0.5rem;
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.meta {
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: #888;
+}
+
+.playlist-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn-icon {
+  padding: 0.5rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 1rem;
+  border-radius: 4px;
+  transition: background-color 0.2s;
+}
+
+.btn-icon:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+</style>
