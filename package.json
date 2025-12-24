@@ -1,0 +1,20 @@
+{
+  "name": "power-playlist-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@power-playlist/web",
+    "dev:api": "npm run dev --workspace=@power-playlist/api",
+    "build:shared": "npm run build --workspace=@power-playlist/shared",
+    "build:web": "npm run build --workspace=@power-playlist/web",
+    "build:api": "npm run build --workspace=@power-playlist/api",
+    "build": "npm run build:shared && npm run build:web && npm run build:api"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  }
+}

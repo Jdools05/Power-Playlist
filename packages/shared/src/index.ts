@@ -1,0 +1,97 @@
+/**
+ * TypeScript interfaces for the Power Playlist app.
+ * These types define the shape of data stored in Dexie.js (IndexedDB)
+ * and used throughout the application.
+ */
+
+/**
+ * Represents an exercise/dance class type (e.g., "Zumba", "HIIT").
+ * Classes can be associated with songs to categorize them.
+ */
+export interface ExerciseClass {
+  id?: number;
+  name: string;
+  description?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/**
+ * Represents a choreography for a song.
+ * Each song can have multiple choreographies, allowing different routines
+ * for the same music.
+ */
+export interface Choreography {
+  id?: number;
+  songId: number;
+  name: string;
+  usesWeights: boolean; // Whether this choreography requires weights
+  notes?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/**
+ * Represents a tag for categorizing songs.
+ * Tags are user-defined labels that can be applied to multiple songs.
+ */
+export interface Tag {
+  id?: number;
+  name: string;
+  color?: string; // Optional hex color for visual distinction
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/**
+ * Represents a song in the library.
+ * Songs can be added to playlists and have multiple choreographies.
+ */
+export interface Song {
+  id?: number;
+  name: string;
+  durationSeconds: number; // Duration in seconds
+  spotifyId?: string; // Optional Spotify track ID for future integration
+  classIds: number[]; // Associated exercise class IDs
+  tagIds: number[]; // Associated tag IDs
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/**
+ * Represents a playlist containing multiple songs.
+ * Playlists are the main organizational unit for exercise routines.
+ */
+export interface Playlist {
+  id?: number;
+  name: string;
+  description?: string;
+  songIds: number[]; // Ordered list of song IDs in this playlist
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/**
+ * Input type for creating a new playlist (without auto-generated fields).
+ */
+export type CreatePlaylistInput = Omit<Playlist, 'id' | 'createdAt' | 'updatedAt'>;
+
+/**
+ * Input type for creating a new song (without auto-generated fields).
+ */
+export type CreateSongInput = Omit<Song, 'id' | 'createdAt' | 'updatedAt'>;
+
+/**
+ * Input type for creating a new choreography (without auto-generated fields).
+ */
+export type CreateChoreographyInput = Omit<Choreography, 'id' | 'createdAt' | 'updatedAt'>;
+
+/**
+ * Input type for creating a new exercise class (without auto-generated fields).
+ */
+export type CreateExerciseClassInput = Omit<ExerciseClass, 'id' | 'createdAt' | 'updatedAt'>;
+
+/**
+ * Input type for creating a new tag (without auto-generated fields).
+ */
+export type CreateTagInput = Omit<Tag, 'id' | 'createdAt' | 'updatedAt'>;
