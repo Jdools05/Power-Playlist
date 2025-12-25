@@ -7,6 +7,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore } from './stores';
+import { useNotificationsStore } from './stores/notificationsStore';
 import AppHeader from './components/AppHeader.vue';
 import CompactNav from './components/CompactNav.vue';
 import PlaylistList from './components/PlaylistList.vue';
@@ -17,6 +18,8 @@ import SongLibrary from './components/SongLibrary.vue';
 import SongEdit from './components/SongEdit.vue';
 import TagManager from './components/TagManager.vue';
 import ExerciseClassManager from './components/ExerciseClassManager.vue';
+import Notification from './components/Notification.vue';
+import { API_BASE_URL } from './config';
 import type { Playlist, Song } from './types';
 
 // Store instances
@@ -24,6 +27,7 @@ const playlistsStore = usePlaylistsStore();
 const songsStore = useSongsStore();
 const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
+const notificationsStore = useNotificationsStore();
 
 // View state management
 type ViewState = 'list' | 'create-playlist' | 'edit-playlist' | 'playlist-detail' | 'add-song' | 'song-library' | 'edit-song' | 'manage-tags' | 'manage-classes';
@@ -63,6 +67,41 @@ onMounted(async () => {
   ]);
   isInitialized.value = true;
 });
+
+/**
+ * Gather all data from stores and send to the backend.
+ */
+async function handleSync() {
+  console.log('Syncing data to the backend...');
+  try {
+    const payload = {
+      songs: songsStore.songs,
+      playlists: playlistsStore.playlists,
+      classes: classesStore.classes,
+      tags: tagsStore.tags,
+      choreographies: songsStore.choreographies,
+    };
+
+    const response = await fetch(`${API_BASE_URL}/api/v1/sync`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const result = await response.json();
+    console.log('Sync successful:', result);
+    notificationsStore.showNotification('Data synced successfully!', 'success');
+  } catch (error) {
+    console.error('Failed to sync data:', error);
+    notificationsStore.showNotification('Failed to sync data. See console for details.', 'error');
+  }
+}
 
 /**
  * Navigate to create playlist form.
@@ -185,11 +224,13 @@ function handleCancel() {
 
 <template>
   <div class="app">
+    <Notification />
     <!-- Full Navigation Header - Home Page Only -->
     <AppHeader
       v-if="isInitialized && isHomePage"
       :current-section="activeSection"
       @navigate="handleNavigation"
+      @sync="handleSync"
     />
     
     <!-- Compact Navigation - Secondary Pages -->
@@ -197,6 +238,7 @@ function handleCancel() {
       v-else-if="isInitialized && !isHomePage"
       :current-section="activeSection"
       @navigate="handleNavigation"
+      @sync="handleSync"
     />
 
     <!-- Main Content -->
@@ -370,3 +412,4 @@ function handleCancel() {
   margin: 0;
 }
 </style>
+

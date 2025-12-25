@@ -1,14 +1,23 @@
 import Fastify from 'fastify';
-import type { Playlist, Song, Choreography, ExerciseClass } from '@power-playlist/shared';
+import cors from '@fastify/cors';
+import type { Playlist, Song, Choreography, ExerciseClass, Tag } from '@power-playlist/shared';
+import { db } from './db';
 
 const fastify = Fastify({
   logger: true
 });
 
+// Register CORS
+fastify.register(cors, {
+  origin: '*', // Allow all origins for simplicity in development
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+});
+
+
 // Health check endpoint
 fastify.get('/health', async (request, reply) => {
-  return { 
-    status: 'ok', 
+  return {
+    status: 'ok',
     timestamp: new Date().toISOString(),
     service: 'power-playlist-api'
   };
@@ -27,11 +36,84 @@ fastify.get('/api/info', async (request, reply) => {
   };
 });
 
+// Sync endpoint to receive all data from the client
+fastify.post('/api/v1/sync', async (request, reply) => {
+  const { songs, playlists, classes, tags, choreographies } = request.body as {
+    songs: Song[];
+    playlists: Playlist[];
+    classes: ExerciseClass[];
+    tags: Tag[];
+    choreographies: Choreography[];
+  };
+
+  // Replace in-memory db with the client's data
+  db.songs = songs || [];
+  db.playlists = playlists || [];
+  db.classes = classes || [];
+  db.tags = tags || [];
+  db.choreographies = choreographies || [];
+
+  fastify.log.info('Database synced with client data');
+
+  return { status: 'success', message: 'Data synced successfully' };
+});
+
+// CRUD endpoints for Songs
+fastify.get('/api/v1/songs', async () => db.songs);
+fastify.get<{ Params: { id: string } }>('/api/v1/songs/:id', async (req) => db.songs.find(s => s.id === +req.params.id));
+fastify.post<{ Body: Song }>('/api/v1/songs', async (req) => {
+  const newSong = { ...req.body, id: db.songs.length + 1, createdAt: new Date(), updatedAt: new Date() };
+  db.songs.push(newSong);
+  return newSong;
+});
+
+// CRUD endpoints for Playlists
+fastify.get('/api/v1/playlists', async () => db.playlists);
+fastify.get<{ Params: { id: string } }>('/api/v1/playlists/:id', async (req) => db.playlists.find(p => p.id === +req.params.id));
+fastify.post<{ Body: Playlist }>('/api/v1/playlists', async (req) => {
+  const newPlaylist = { ...req.body, id: db.playlists.length + 1, createdAt: new Date(), updatedAt: new Date() };
+  db.playlists.push(newPlaylist);
+  return newPlaylist;
+});
+
+// CRUD endpoints for Classes
+fastify.get('/api/v1/classes', async () => db.classes);
+fastify.get<{ Params: { id: string } }>('/api/v1/classes/:id', async (req) => db.classes.find(c => c.id === +req.params.id));
+fastify.post<{ Body: ExerciseClass }>('/api/v1/classes', async (req) => {
+  const newClass = { ...req.body, id: db.classes.length + 1, createdAt: new Date(), updatedAt: new Date() };
+  db.classes.push(newClass);
+  return newClass;
+});
+
+// CRUD endpoints for Tags
+fastify.get('/api/v1/tags', async () => db.tags);
+fastify.get<{ Params: { id: string } }>('/api/v1/tags/:id', async (req) => db.tags.find(t => t.id === +req.params.id));
+fastify.post<{ Body: Tag }>('/api/v1/tags', async (req) => {
+  const newTag = { ...req.body, id: db.tags.length + 1, createdAt: new Date(), updatedAt: new Date() };
+  db.tags.push(newTag);
+  return newTag;
+});
+
+// CRUD endpoints for Choreographies
+fastify.get('/api/v1/choreographies', async () => db.choreographies);
+fastify.get<{ Params: { id: string } }>('/api/v1/choreographies/:id', async (req) => db.choreographies.find(c => c.id === +req.params.id));
+fastify.post<{ Body: Choreography }>('/api/v1/choreographies', async (req) => {
+  const newChoreography = { ...req.body, id: db.choreographies.length + 1, createdAt: new Date(), updatedAt: new Date() };
+  db.choreographies.push(newChoreography);
+  return newChoreography;
+});
+
 const start = async () => {
   try {
-    const port = parseInt(process.env.PORT || '3000', 10);
-    const host = process.env.HOST || '0.0.0.0';
-    
+    let port = parseInt(process.env.PORT || '3000', 10);
+    let host = process.env.HOST || '0.0.0.0';
+
+    if (process.env.VITE_API_BASE_URL) {
+      const apiUrl = new URL(process.env.VITE_API_BASE_URL);
+      port = parseInt(apiUrl.port, 10);
+      host = apiUrl.hostname;
+    }
+
     await fastify.listen({ port, host });
     console.log(`🚀 Server ready at http://${host}:${port}`);
   } catch (err) {

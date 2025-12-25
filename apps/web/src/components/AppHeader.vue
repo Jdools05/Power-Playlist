@@ -9,6 +9,7 @@ import { useSongsStore, usePlaylistsStore } from '../stores';
 
 const emit = defineEmits<{
   (e: 'navigate', view: 'playlists' | 'songs' | 'tags' | 'classes'): void;
+  (e: 'sync'): void;
 }>();
 
 const songsStore = useSongsStore();
@@ -57,6 +58,12 @@ defineProps<{
       >
         💪 Classes
       </button>
+      <button
+        class="nav-btn sync-btn"
+        @click="emit('sync')"
+      >
+        🔄 Sync
+      </button>
     </nav>
   </header>
 </template>
@@ -72,26 +79,22 @@ defineProps<{
   text-align: center;
   margin-bottom: 1rem;
 }
-
 .header-top h1 {
   margin: 0;
   font-size: 2rem;
   color: #2c3e50;
 }
-
 .tagline {
   margin: 0.5rem 0 0;
   color: #888;
   font-size: 0.95rem;
 }
-
 .header-nav {
   display: flex;
   gap: 0.5rem;
   justify-content: center;
   flex-wrap: wrap;
 }
-
 .nav-btn {
   display: flex;
   align-items: center;
@@ -106,23 +109,19 @@ defineProps<{
   cursor: pointer;
   transition: all 0.2s;
 }
-
 .nav-btn:hover {
   background: #e9ecef;
   border-color: #dee2e6;
 }
-
 .nav-btn.active {
   background: #3498db;
   color: white;
   border-color: #2980b9;
 }
-
 .nav-btn.active .badge {
   background: rgba(255, 255, 255, 0.3);
   color: white;
 }
-
 .badge {
   display: inline-flex;
   align-items: center;
@@ -135,6 +134,17 @@ defineProps<{
   font-size: 0.8rem;
   font-weight: 600;
   color: #495057;
+}
+
+.sync-btn {
+  background-color: #2ecc71;
+  color: white;
+  border-color: #27ae60;
+}
+
+.sync-btn:hover {
+  background-color: #27ae60;
+  border-color: #27ae60;
 }
 
 @media (max-width: 600px) {

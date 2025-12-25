@@ -8,6 +8,7 @@
     "start": "node dist/server.js"
   },
   "dependencies": {
+    "@fastify/cors": "^11.2.0",
     "@power-playlist/shared": "*",
     "fastify": "^5.2.0"
   },
