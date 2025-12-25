@@ -7,3 +7,4 @@ export { usePlaylistsStore } from './playlistsStore';
 export { useSongsStore } from './songsStore';
 export { useClassesStore } from './classesStore';
 export { useTagsStore } from './tagsStore';
+export { useNotificationsStore } from './notificationsStore';
