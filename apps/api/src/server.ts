@@ -1,7 +1,19 @@
+import * as dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
+
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import cookie from '@fastify/cookie';
+import session from '@fastify/session';
 import type { Playlist, Song, Choreography, ExerciseClass, Tag } from '@power-playlist/shared';
 import { db } from './db';
+import { registerAuthRoutes } from './auth';
 
 const fastify = Fastify({
   logger: true
@@ -9,9 +21,25 @@ const fastify = Fastify({
 
 // Register CORS
 fastify.register(cors, {
-  origin: '*', // Allow all origins for simplicity in development
+  origin: 'http://dev-ubuntu.taile4e2f7.ts.net:5173', // Allow only the frontend origin
+  credentials: true, // Allow cookies to be sent
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
 });
+
+// Register cookie and session plugins
+fastify.register(cookie);
+fastify.register(session, {
+  secret: 'a-very-long-and-random-secret-string-for-session', // CHANGE THIS in production
+  cookie: {
+    secure: false, // Set to true in production (requires HTTPS)
+    httpOnly: true,
+    maxAge: 24 * 60 * 60 * 1000, // 24 hours
+    sameSite: 'lax' // Explicitly set SameSite to Lax
+  }
+});
+
+// Register authentication routes
+registerAuthRoutes(fastify);
 
 
 // Health check endpoint

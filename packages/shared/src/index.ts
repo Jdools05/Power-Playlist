@@ -95,3 +95,20 @@ export type CreateExerciseClassInput = Omit<ExerciseClass, 'id' | 'createdAt' | 
  * Input type for creating a new tag (without auto-generated fields).
  */
 export type CreateTagInput = Omit<Tag, 'id' | 'createdAt' | 'updatedAt'>;
+
+/**
+ * Represents a user of the application.
+ */
+export interface User {
+  id: string; // From OAuth provider
+  name: string;
+  email: string;
+  avatarUrl?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/**
+ * Input type for creating a new user (without auto-generated fields).
+ */
+export type CreateUserInput = Omit<User, 'createdAt' | 'updatedAt'>;

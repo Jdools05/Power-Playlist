@@ -5,17 +5,18 @@
   Shows minimal navigation with back button.
 -->
 <script setup lang="ts">
-import { useSongsStore, usePlaylistsStore } from '../stores';
+import { useSongsStore, usePlaylistsStore, useAuthStore } from '../stores';
 
 const emit = defineEmits<{
-  (e: 'navigate', view: 'playlists' | 'songs' | 'tags' | 'classes'): void;
+  (e: 'navigate', view: 'playlists' | 'songs' | 'tags' | 'classes' | 'settings'): void;
 }>();
 
 const songsStore = useSongsStore();
 const playlistsStore = usePlaylistsStore();
+const authStore = useAuthStore();
 
 defineProps<{
-  currentSection?: 'playlists' | 'songs' | 'tags' | 'classes';
+  currentSection?: 'playlists' | 'songs' | 'tags' | 'classes' | 'settings';
   title?: string;
 }>();
 </script>
@@ -26,40 +27,54 @@ defineProps<{
       <div class="title-section">
         <h2>{{ title || '🎵 Power Playlist' }}</h2>
       </div>
-      <nav class="nav-links">
-        <button
-          class="nav-link"
-          :class="{ active: currentSection === 'playlists' }"
-          @click="emit('navigate', 'playlists')"
-          title="Playlists"
-        >
-          📋 <span class="nav-label">Playlists</span> <span class="badge">{{ playlistsStore.playlists.length }}</span>
-        </button>
-        <button
-          class="nav-link"
-          :class="{ active: currentSection === 'songs' }"
-          @click="emit('navigate', 'songs')"
-          title="Song Library"
-        >
-          🎵 <span class="nav-label">Songs</span> <span class="badge">{{ songsStore.songs.length }}</span>
-        </button>
-        <button
-          class="nav-link"
-          :class="{ active: currentSection === 'tags' }"
-          @click="emit('navigate', 'tags')"
-          title="Tags"
-        >
-          🏷️ <span class="nav-label">Tags</span>
-        </button>
-        <button
-          class="nav-link"
-          :class="{ active: currentSection === 'classes' }"
-          @click="emit('navigate', 'classes')"
-          title="Exercise Classes"
-        >
-          💪 <span class="nav-label">Classes</span>
-        </button>
-      </nav>
+      <div class="nav-actions">
+        <div v-if="authStore.isAuthenticated && authStore.user" class="user-info">
+          <img v-if="authStore.user.avatarUrl" :src="authStore.user.avatarUrl" alt="User avatar" class="avatar">
+          <span>{{ authStore.user.name }}</span>
+        </div>
+        <nav class="nav-links">
+          <button
+            class="nav-link"
+            :class="{ active: currentSection === 'playlists' }"
+            @click="emit('navigate', 'playlists')"
+            title="Playlists"
+          >
+            📋 <span class="nav-label">Playlists</span> <span class="badge">{{ playlistsStore.playlists.length }}</span>
+          </button>
+          <button
+            class="nav-link"
+            :class="{ active: currentSection === 'songs' }"
+            @click="emit('navigate', 'songs')"
+            title="Song Library"
+          >
+            🎵 <span class="nav-label">Songs</span> <span class="badge">{{ songsStore.songs.length }}</span>
+          </button>
+          <button
+            class="nav-link"
+            :class="{ active: currentSection === 'tags' }"
+            @click="emit('navigate', 'tags')"
+            title="Tags"
+          >
+            🏷️ <span class="nav-label">Tags</span>
+          </button>
+          <button
+            class="nav-link"
+            :class="{ active: currentSection === 'classes' }"
+            @click="emit('navigate', 'classes')"
+            title="Exercise Classes"
+          >
+            💪 <span class="nav-label">Classes</span>
+          </button>
+          <button
+            class="nav-link"
+            :class="{ active: currentSection === 'settings' }"
+            @click="emit('navigate', 'settings')"
+            title="Settings"
+          >
+            ⚙️ <span class="nav-label">Settings</span>
+          </button>
+        </nav>
+      </div>
     </div>
   </header>
 </template>
@@ -87,6 +102,25 @@ defineProps<{
   font-size: 1.25rem;
   color: #2c3e50;
   font-weight: 600;
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
 }
 
 .nav-links {
@@ -123,7 +157,7 @@ defineProps<{
 }
 
 .nav-link.active .badge {
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255,.3);
   color: white;
 }
 
@@ -141,6 +175,15 @@ defineProps<{
   color: #495057;
 }
 
+@media (max-width: 700px) {
+  .user-info span {
+    display: none;
+  }
+  .nav-label {
+    display: none;
+  }
+}
+
 @media (max-width: 600px) {
   .nav-content {
     flex-direction: column;
@@ -153,18 +196,8 @@ defineProps<{
     text-align: center;
   }
   
-  .nav-links {
+  .nav-actions {
     justify-content: center;
-    gap: 0.25rem;
-  }
-  
-  .nav-link {
-    padding: 0.4rem 0.6rem;
-    font-size: 0.8rem;
-  }
-  
-  .nav-label {
-    display: none;
   }
 }
 </style>
