@@ -35,11 +35,19 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function logout() {
     try {
-      await fetch(`${API_BASE_URL}/auth/logout`, {
+      const response = await fetch(`${API_BASE_URL}/auth/logout`, {
         method: 'POST',
+        credentials: 'include',
       });
-      user.value = null;
-      isAuthenticated.value = false;
+
+      if (response.ok) {
+        user.value = null;
+        isAuthenticated.value = false;
+        // Redirect to home page after successful logout
+        window.location.href = '/';
+      } else {
+        console.error('Logout failed:', response.statusText);
+      }
     } catch (error) {
       console.error('Failed to logout:', error);
     }
