@@ -1,10 +1,29 @@
 :root {
+  /* Light theme variables */
+  --color-background: #ffffff;
+  --color-background-soft: #f9f9f9;
+  --color-background-mute: #f1f1f1;
+  --color-border: #e0e0e0;
+  --color-border-hover: #d3d3d3;
+  --color-heading: #2c3e50;
+  --color-text: #213547;
+  --color-text-light: #5a6a7a;
+  --color-text-inverted: #ffffff;
+
+  --color-primary: #3498db;
+  --color-primary-hover: #2980b9;
+  --color-secondary: #e9ecef;
+  --color-secondary-hover: #dae0e5;
+  --color-success: #2ecc71;
+  --color-warning: #f39c12;
+  --color-error: #e74c3c;
+
   font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
   line-height: 1.5;
   font-weight: 400;
 
-  color: #213547;
-  background-color: #f5f5f5;
+  color: var(--color-text);
+  background-color: var(--color-background);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -12,13 +31,34 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Dark theme variables */
+html.dark {
+  --color-background: #1a1a1a;
+  --color-background-soft: #242424;
+  --color-background-mute: #2f2f2f;
+  --color-border: #444444;
+  --color-border-hover: #555555;
+  --color-heading: #e0e0e0;
+  --color-text: #cccccc;
+  --color-text-light: #aaaaaa;
+  --color-text-inverted: #ffffff;
+
+  --color-primary: #3498db; /* Can adjust for dark mode if needed */
+  --color-primary-hover: #4aa7ec;
+  --color-secondary: #3a3a3a;
+  --color-secondary-hover: #4e4e4e;
+  --color-success: #27ae60;
+  --color-warning: #d68910;
+  --color-error: #c0392b;
+}
+
 a {
   font-weight: 500;
-  color: #3498db;
+  color: var(--color-primary);
   text-decoration: inherit;
 }
 a:hover {
-  color: #2980b9;
+  color: var(--color-primary-hover);
 }
 
 body {
@@ -27,12 +67,15 @@ body {
   place-items: center;
   min-width: 320px;
   min-height: 100vh;
-  background-color: #f5f5f5;
+  background-color: var(--color-background);
+  color: var(--color-text);
+  transition: background-color 0.3s, color 0.3s;
 }
 
 h1 {
   font-size: 3.2em;
   line-height: 1.1;
+  color: var(--color-heading);
 }
 
 #app {
@@ -40,3 +83,4 @@ h1 {
   margin: 0 auto;
   padding: 0;
 }
+

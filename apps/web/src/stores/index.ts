@@ -9,3 +9,4 @@ export { useClassesStore } from './classesStore';
 export { useTagsStore } from './tagsStore';
 export { useNotificationsStore } from './notificationsStore';
 export { useAuthStore } from './authStore';
+export { useThemeStore } from './themeStore';

@@ -1,9 +1,13 @@
 
 <script setup lang="ts">
 import { useAuthStore } from '../stores/authStore';
+import { useThemeStore } from '../stores'; // Import from barrel file
 import { API_BASE_URL } from '../config';
+import { storeToRefs } from 'pinia'; // Import storeToRefs
 
 const authStore = useAuthStore();
+const themeStore = useThemeStore();
+const { isDarkMode } = storeToRefs(themeStore); // Destructure isDarkMode reactively
 
 function login() {
   window.location.href = `${API_BASE_URL}/auth/google`;
@@ -17,15 +21,27 @@ async function logout() {
 <template>
   <div class="settings-page">
     <h2>Settings</h2>
-    <div v-if="authStore.isAuthenticated && authStore.user" class="user-profile">
-      <img v-if="authStore.user.avatarUrl" :src="authStore.user.avatarUrl" alt="User avatar" class="avatar">
+
+    <div class="theme-settings setting-section">
+      <h3>Theme</h3>
+      <label class="toggle-switch">
+        <input type="checkbox" v-model="isDarkMode" @change="themeStore.toggleDarkMode">
+        <span class="slider round"></span>
+        <span>Dark Mode</span>
+      </label>
+    </div>
+
+    <div v-if="authStore.isAuthenticated && authStore.user" class="user-profile setting-section">
+      <h3>User Profile</h3>
+      <img v-if="authStore.user.avatarUrl" :src="authStore.user.avatarUrl" alt="User avatar" class="avatar" />
       <div>
         <p><strong>Name:</strong> {{ authStore.user.name }}</p>
         <p><strong>Email:</strong> {{ authStore.user.email }}</p>
       </div>
       <button @click="logout" class="btn btn-secondary">Logout</button>
     </div>
-    <div v-else>
+    <div v-else class="setting-section">
+      <h3>Authentication</h3>
       <p>You are not signed in.</p>
       <button @click="login" class="btn btn-primary">Login with Google</button>
     </div>
@@ -36,15 +52,43 @@ async function logout() {
 .settings-page {
   padding: 1rem;
 }
+
+.setting-section {
+  background-color: var(--color-background-soft);
+  padding: 1.5rem;
+  border-radius: 8px;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.setting-section h3 {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  color: var(--color-heading);
+  font-size: 1.25rem;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 0.5rem;
+}
+
 .user-profile {
   display: flex;
   align-items: center;
   gap: 1rem;
+  flex-wrap: wrap;
 }
+.user-profile div {
+  flex-grow: 1;
+}
+.user-profile button {
+  margin-left: auto;
+}
+
 .avatar {
-  width: 50px;
-  height: 50px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--color-border-hover);
 }
 .btn {
   padding: 0.75rem 1.25rem;
@@ -56,11 +100,70 @@ async function logout() {
   transition: background-color 0.2s, transform 0.1s;
 }
 .btn-primary {
-  background: #3498db;
-  color: white;
+  background: var(--color-primary);
+  color: var(--color-text-inverted);
+}
+.btn-primary:hover {
+  background: var(--color-primary-hover);
+  transform: translateY(-1px);
 }
 .btn-secondary {
-  background: #e9ecef;
-  color: #495057;
+  background: var(--color-secondary);
+  color: var(--color-text);
+}
+.btn-secondary:hover {
+  background: var(--color-secondary-hover);
+  transform: translateY(-1px);
+}
+
+/* Toggle Switch Styles */
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 24px;
+  margin-right: 10px;
+}
+
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: var(--color-background-mute);
+  transition: .4s;
+  border-radius: 24px;
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 16px;
+  width: 16px;
+  left: 4px;
+  bottom: 4px;
+  background-color: white;
+  transition: .4s;
+  border-radius: 50%;
+}
+
+input:checked + .slider {
+  background-color: var(--color-primary);
+}
+
+input:focus + .slider {
+  box-shadow: 0 0 1px var(--color-primary);
+}
+
+input:checked + .slider:before {
+  transform: translateX(16px);
 }
 </style>

@@ -104,6 +104,7 @@ export interface User {
   name: string;
   email: string;
   avatarUrl?: string;
+  darkMode?: boolean; // User's dark mode preference
   createdAt: Date;
   updatedAt: Date;
 }
@@ -112,3 +113,11 @@ export interface User {
  * Input type for creating a new user (without auto-generated fields).
  */
 export type CreateUserInput = Omit<User, 'createdAt' | 'updatedAt'>;
+
+/**
+ * Represents a key-value pair for application settings.
+*/
+export interface Setting {
+  key: string;
+  value: any;
+}

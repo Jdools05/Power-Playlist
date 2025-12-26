@@ -131,6 +131,27 @@ fastify.post<{ Body: Choreography }>('/api/v1/choreographies', async (req) => {
   return newChoreography;
 });
 
+fastify.put('/api/user/settings/theme', async (request, reply) => {
+  if (!request.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+
+  const { isDarkMode } = request.body as { isDarkMode: boolean };
+
+  const userIndex = db.users.findIndex(u => u.id === request.session.user!.id);
+
+  if (userIndex === -1) {
+    return reply.status(404).send({ message: 'User not found' });
+  }
+
+  db.users[userIndex].darkMode = isDarkMode;
+  db.users[userIndex].updatedAt = new Date(); // Update timestamp
+
+  fastify.log.info(`User ${db.users[userIndex].name} updated dark mode to ${isDarkMode}`);
+
+  return { status: 'success', message: 'Theme preference updated', user: db.users[userIndex] };
+});
+
 const start = async () => {
   try {
     let port = parseInt(process.env.PORT || '3000', 10);
