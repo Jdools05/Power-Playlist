@@ -6,7 +6,7 @@
 -->
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
-import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore } from './stores';
+import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore, useAuthStore } from './stores';
 import { useNotificationsStore } from './stores/notificationsStore';
 import AppHeader from './components/AppHeader.vue';
 import CompactNav from './components/CompactNav.vue';
@@ -19,6 +19,7 @@ import SongEdit from './components/SongEdit.vue';
 import TagManager from './components/TagManager.vue';
 import ExerciseClassManager from './components/ExerciseClassManager.vue';
 import Notification from './components/Notification.vue';
+import Settings from './components/Settings.vue';
 import { API_BASE_URL } from './config';
 import type { Playlist, Song } from './types';
 
@@ -28,10 +29,11 @@ const songsStore = useSongsStore();
 const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
 const notificationsStore = useNotificationsStore();
+const authStore = useAuthStore();
 
 // View state management
-type ViewState = 'list' | 'create-playlist' | 'edit-playlist' | 'playlist-detail' | 'add-song' | 'song-library' | 'edit-song' | 'manage-tags' | 'manage-classes';
-type MainSection = 'playlists' | 'songs' | 'tags' | 'classes';
+type ViewState = 'list' | 'create-playlist' | 'edit-playlist' | 'playlist-detail' | 'add-song' | 'song-library' | 'edit-song' | 'manage-tags' | 'manage-classes' | 'settings';
+type MainSection = 'playlists' | 'songs' | 'tags' | 'classes' | 'settings';
 const currentView = ref<ViewState>('list');
 const currentSection = ref<MainSection>('playlists');
 
@@ -49,6 +51,7 @@ const activeSection = computed<MainSection>(() => {
   if (currentView.value === 'manage-tags') return 'tags';
   if (currentView.value === 'manage-classes') return 'classes';
   if (['song-library', 'edit-song', 'add-song'].includes(currentView.value)) return 'songs';
+  if (currentView.value === 'settings') return 'settings';
   return 'playlists';
 });
 
@@ -64,6 +67,7 @@ onMounted(async () => {
     songsStore.loadAll(),
     classesStore.loadClasses(),
     tagsStore.loadTags(),
+    authStore.fetchUser(),
   ]);
   isInitialized.value = true;
 });
@@ -150,6 +154,13 @@ function showManageTags() {
 }
 
 /**
+ * Navigate to settings page.
+ */
+function showSettings() {
+  currentView.value = 'settings';
+}
+
+/**
  * Handle navigation from header.
  */
 function handleNavigation(section: MainSection) {
@@ -165,6 +176,8 @@ function handleNavigation(section: MainSection) {
     currentView.value = 'manage-tags';
   } else if (section === 'classes') {
     currentView.value = 'manage-classes';
+  } else if (section === 'settings') {
+    currentView.value = 'settings';
   }
 }
 
@@ -321,6 +334,11 @@ function handleCancel() {
       <!-- Exercise Class Manager -->
       <template v-else-if="currentView === 'manage-classes'">
         <ExerciseClassManager />
+      </template>
+
+      <!-- Settings -->
+      <template v-else-if="currentView === 'settings'">
+        <Settings />
       </template>
     </main>
 

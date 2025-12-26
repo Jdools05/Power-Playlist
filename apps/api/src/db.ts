@@ -1,5 +1,5 @@
 
-import type { Song, Playlist, ExerciseClass, Tag, Choreography } from '@power-playlist/shared';
+import type { Song, Playlist, ExerciseClass, Tag, Choreography, User } from '@power-playlist/shared';
 
 interface Db {
   songs: Song[];
@@ -7,6 +7,7 @@ interface Db {
   classes: ExerciseClass[];
   tags: Tag[];
   choreographies: Choreography[];
+  users: User[];
 }
 
 export const db: Db = {
@@ -15,4 +16,5 @@ export const db: Db = {
   classes: [],
   tags: [],
   choreographies: [],
+  users: [],
 };

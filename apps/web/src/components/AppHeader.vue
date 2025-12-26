@@ -5,18 +5,19 @@
   Provides navigation links to main sections.
 -->
 <script setup lang="ts">
-import { useSongsStore, usePlaylistsStore } from '../stores';
+import { useSongsStore, usePlaylistsStore, useAuthStore } from '../stores';
 
 const emit = defineEmits<{
-  (e: 'navigate', view: 'playlists' | 'songs' | 'tags' | 'classes'): void;
+  (e: 'navigate', view: 'playlists' | 'songs' | 'tags' | 'classes' | 'settings'): void;
   (e: 'sync'): void;
 }>();
 
 const songsStore = useSongsStore();
 const playlistsStore = usePlaylistsStore();
+const authStore = useAuthStore();
 
 defineProps<{
-  currentSection?: 'playlists' | 'songs' | 'tags' | 'classes';
+  currentSection?: 'playlists' | 'songs' | 'tags' | 'classes' | 'settings';
 }>();
 </script>
 
@@ -24,6 +25,19 @@ defineProps<{
   <header class="app-header">
     <div class="header-top">
       <h1>🎵 Power Playlist</h1>
+      <div class="header-right">
+        <div v-if="authStore.isAuthenticated && authStore.user" class="user-info">
+          <img v-if="authStore.user.avatarUrl" :src="authStore.user.avatarUrl" alt="User avatar" class="avatar">
+          <span>{{ authStore.user.name }}</span>
+        </div>
+        <button
+          class="nav-btn"
+          :class="{ active: currentSection === 'settings' }"
+          @click="emit('navigate', 'settings')"
+        >
+          ⚙️ Settings
+        </button>
+      </div>
       <p class="tagline">Your offline-first exercise playlist manager</p>
     </div>
     
@@ -78,6 +92,25 @@ defineProps<{
 .header-top {
   text-align: center;
   margin-bottom: 1rem;
+  position: relative;
+}
+.header-right {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
 }
 .header-top h1 {
   margin: 0;
