@@ -10,6 +10,7 @@ import { createPinia } from 'pinia';
 import './style.css';
 import App from './App.vue';
 import { initializeDatabase } from './db';
+import { useThemeStore } from './stores'; // Import from barrel file
 
 // Create Vue app instance
 const app = createApp(App);
@@ -17,6 +18,10 @@ const app = createApp(App);
 // Install Pinia for state management
 const pinia = createPinia();
 app.use(pinia);
+
+// Initialize theme immediately after Pinia is installed
+const themeStore = useThemeStore();
+themeStore.initializeTheme();
 
 // Initialize database and mount app
 initializeDatabase()

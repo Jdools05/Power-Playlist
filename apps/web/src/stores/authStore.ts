@@ -14,13 +14,14 @@ export const useAuthStore = defineStore('auth', () => {
         headers: {
           'Content-Type': 'application/json',
         },
-        credentials: 'include', // <--- ADD THIS LINE
+        credentials: 'include',
       });
 
       if (response.ok) {
-        const userData = await response.json();
+        const userData: User = await response.json(); // Cast to User type
         user.value = userData;
         isAuthenticated.value = true;
+
       } else {
         user.value = null;
         isAuthenticated.value = false;

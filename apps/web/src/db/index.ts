@@ -9,7 +9,7 @@
  */
 
 import Dexie, { type Table } from 'dexie';
-import type { Playlist, Song, Choreography, ExerciseClass, Tag } from '../types';
+import type { Playlist, Song, Choreography, ExerciseClass, Tag, Setting } from '../types';
 
 /**
  * PowerPlaylistDB extends Dexie to provide typed table access.
@@ -22,6 +22,7 @@ export class PowerPlaylistDB extends Dexie {
   choreographies!: Table<Choreography, number>;
   exerciseClasses!: Table<ExerciseClass, number>;
   tags!: Table<Tag, number>;
+  settings!: Table<Setting, string>;
 
   constructor() {
     super('PowerPlaylistDB');
@@ -67,6 +68,13 @@ export class PowerPlaylistDB extends Dexie {
           song.tagIds = [];
         }
       });
+    });
+
+    /**
+     * Database schema version 3 - Added settings table.
+     */
+    this.version(3).stores({
+      settings: '&key'
     });
   }
 }
