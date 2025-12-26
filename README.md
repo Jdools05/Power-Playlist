@@ -181,4 +181,5 @@ The API is minimal and extensible:
 Private project - not licensed for public use.
 
 ## __ TODO
-- [ ] Figure out why loging out then refreshing causes the user to be logged back in:   - Likely to do with the cookie not being deleted properly.
+- [x] Figure out why loging out then refreshing causes the user to be logged back in:   
+    - Likely to do with the cookie not being deleted properly.

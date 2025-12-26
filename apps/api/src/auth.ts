@@ -82,7 +82,20 @@ export function registerAuthRoutes(fastify: FastifyInstance) {
   });
 
   fastify.post('/auth/logout', async (request, reply) => {
-    await request.session.destroy();
-    return reply.send({ message: 'Logged out' });
+    if (request.session) {
+      try {
+        await request.session.destroy();
+        reply.clearCookie('sessionId', {
+          path: '/',
+          httpOnly: true,
+          secure: false, // set to true in production
+          sameSite: 'lax'
+        });
+        return reply.code(200).send({ message: 'Logged out successfully' });
+      } catch (err) {
+        return reply.code(500).send({ message: 'Failed to logout' });
+      }
+    }
+    return reply.code(200).send({ message: 'No session to destroy' });
   });
 }
