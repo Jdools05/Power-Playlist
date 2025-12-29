@@ -52,8 +52,7 @@ function getDuration(playlist: Playlist): string {
 
 <template>
   <div class="playlist-list">
-    <h2>My Playlists</h2>
-    
+
     <!-- Loading state -->
     <div v-if="playlistsStore.isLoading" class="loading">
       Loading playlists...

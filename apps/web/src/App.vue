@@ -8,7 +8,6 @@
 import { ref, onMounted, computed } from 'vue';
 import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore, useAuthStore } from './stores';
 import { useNotificationsStore } from './stores/notificationsStore';
-import AppHeader from './components/AppHeader.vue';
 import CompactNav from './components/CompactNav.vue';
 import PlaylistList from './components/PlaylistList.vue';
 import PlaylistForm from './components/PlaylistForm.vue';
@@ -46,6 +45,34 @@ const selectedSong = ref<Song | null>(null);
 // Track if initial data has loaded
 const isInitialized = ref(false);
 
+// Compute title for the header
+const headerTitle = computed(() => {
+  switch (currentView.value) {
+    case 'list':
+      return '🎵 Power Playlist';
+    case 'create-playlist':
+      return 'New Playlist';
+    case 'edit-playlist':
+      return 'Edit Playlist';
+    case 'playlist-detail':
+      return selectedPlaylist.value?.name || 'Playlist Detail';
+    case 'add-song':
+      return 'New Song';
+    case 'song-library':
+      return 'Song Library';
+    case 'edit-song':
+      return 'Edit Song';
+    case 'manage-tags':
+      return 'Manage Tags';
+    case 'manage-classes':
+      return 'Manage Classes';
+    case 'settings':
+      return 'Settings';
+    default:
+      return 'Power Playlist';
+  }
+});
+
 // Compute current section based on view
 const activeSection = computed<MainSection>(() => {
   if (currentView.value === 'manage-tags') return 'tags';
@@ -54,9 +81,6 @@ const activeSection = computed<MainSection>(() => {
   if (currentView.value === 'settings') return 'settings';
   return 'playlists';
 });
-
-// Check if we're on the home page
-const isHomePage = computed(() => currentView.value === 'list');
 
 /**
  * Load all data from IndexedDB on mount.
@@ -238,20 +262,12 @@ function handleCancel() {
 <template>
   <div class="app">
     <Notification />
-    <!-- Full Navigation Header - Home Page Only -->
-    <AppHeader
-      v-if="isInitialized && isHomePage"
-      :current-section="activeSection"
-      @navigate="handleNavigation"
-      @sync="handleSync"
-    />
-    
-    <!-- Compact Navigation - Secondary Pages -->
     <CompactNav
-      v-else-if="isInitialized && !isHomePage"
+      v-if="isInitialized"
       :current-section="activeSection"
       @navigate="handleNavigation"
       @sync="handleSync"
+      :title="headerTitle"
     />
 
     <!-- Main Content -->
