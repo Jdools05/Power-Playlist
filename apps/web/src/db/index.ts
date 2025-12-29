@@ -88,16 +88,22 @@ export const db = new PowerPlaylistDB();
  */
 export async function initializeDatabase(): Promise<void> {
   const classCount = await db.exerciseClasses.count();
+  const tagCount = await db.tags.count();
+  const now = new Date();
   
   if (classCount === 0) {
     // Seed default exercise classes
-    const now = new Date();
     await db.exerciseClasses.bulkAdd([
-      { name: 'Zumba', description: 'Latin-inspired dance fitness', createdAt: now, updatedAt: now },
-      { name: 'HIIT', description: 'High-Intensity Interval Training', createdAt: now, updatedAt: now },
-      { name: 'Yoga', description: 'Mind-body practice with poses', createdAt: now, updatedAt: now },
-      { name: 'Strength', description: 'Weight and resistance training', createdAt: now, updatedAt: now },
-      { name: 'Cardio', description: 'Cardiovascular endurance exercises', createdAt: now, updatedAt: now },
+      { name: 'Dance2Fit', description: 'Dance fitness routines', createdAt: now, updatedAt: now },
+      { name: 'PiYo', description: 'Pilates and Yoga fusion', createdAt: now, updatedAt: now },
+    ]);
+  }
+
+  if (tagCount === 0) {
+    // Seed default tags
+    await db.tags.bulkAdd([
+      { name: 'Warmup', color: '#3498db', createdAt: now, updatedAt: now },
+      { name: 'Cooldown', color: '#9b59b6', createdAt: now, updatedAt: now },
     ]);
   }
 }
