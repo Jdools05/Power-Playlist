@@ -8,7 +8,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { db } from '../db';
-import type { Song, Choreography, CreateSongInput, CreateChoreographyInput } from '../types';
+import type { Song, Choreography, CreateSongInput, CreateChoreographyInput } from 'shared';
 import { LIMITS, LIMIT_MESSAGES } from '../constants';
 
 export const useSongsStore = defineStore('songs', () => {

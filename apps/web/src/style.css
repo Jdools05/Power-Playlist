@@ -3,7 +3,7 @@
   --color-background: #ffffff;
   --color-background-soft: #f9f9f9;
   --color-background-mute: #f1f1f1;
-  --color-border: #e0e0e0;
+  --color-border: #b0b0b0;
   --color-border-hover: #d3d3d3;
   --color-heading: #2c3e50;
   --color-text: #213547;
@@ -12,6 +12,7 @@
 
   --color-primary: #3498db;
   --color-primary-hover: #2980b9;
+  --color-primary-soft: #e0f2fe; /* New variable for light theme */
   --color-secondary: #e9ecef;
   --color-secondary-hover: #dae0e5;
   --color-success: #2ecc71;
@@ -36,7 +37,7 @@ html.dark {
   --color-background: #1a1a1a;
   --color-background-soft: #242424;
   --color-background-mute: #2f2f2f;
-  --color-border: #444444;
+  --color-border: #3a3a3a;
   --color-border-hover: #555555;
   --color-heading: #e0e0e0;
   --color-text: #cccccc;
@@ -45,6 +46,7 @@ html.dark {
 
   --color-primary: #3498db; /* Can adjust for dark mode if needed */
   --color-primary-hover: #4aa7ec;
+  --color-primary-soft: rgba(52, 152, 219, 0.2); /* New variable for dark theme */
   --color-secondary: #3a3a3a;
   --color-secondary-hover: #4e4e4e;
   --color-success: #27ae60;

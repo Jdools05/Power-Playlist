@@ -7,7 +7,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useSongsStore, useClassesStore, useTagsStore } from '../stores';
-import type { Song } from '../types';
+import type { Song, WeightCategory, Tag } from 'shared';
 
 const emit = defineEmits<{
   (e: 'edit', song: Song): void;
@@ -25,6 +25,16 @@ const sortedSongs = computed(() => {
   );
 });
 
+function getWeightClass(category: WeightCategory | undefined) {
+  if (!category) return '';
+  switch (category) {
+    case 'light': return 'weight-light';
+    case 'normal': return 'weight-normal';
+    case 'heavy': return 'weight-heavy';
+    default: return '';
+  }
+}
+
 function getClassNames(classIds: number[]): string {
   return classIds
     .map(id => classesStore.classes.find(c => c.id === id)?.name)
@@ -32,12 +42,11 @@ function getClassNames(classIds: number[]): string {
     .join(', ') || 'No classes';
 }
 
-function getTagNames(tagIds: number[]): string {
-  if (!tagIds || tagIds.length === 0) return 'No tags';
+function getTags(tagIds: number[]): Tag[] {
+  if (!tagIds) return [];
   return tagIds
-    .map(id => tagsStore.tags.find(t => t.id === id)?.name)
-    .filter(Boolean)
-    .join(', ');
+    .map(id => tagsStore.tags.find(t => t.id === id))
+    .filter(Boolean) as Tag[];
 }
 
 async function handleDelete(song: Song) {
@@ -51,6 +60,11 @@ async function handleDelete(song: Song) {
   if (confirmed) {
     await songsStore.deleteSong(song.id);
   }
+}
+
+function capitalize(str: string | undefined) {
+  if (!str) return '';
+  return str.charAt(0).toUpperCase() + str.slice(1);
 }
 </script>
 
@@ -91,11 +105,27 @@ async function handleDelete(song: Song) {
             <span class="duration">
               ⏱️ {{ songsStore.formatDuration(song.durationSeconds) }}
             </span>
+            <span
+              v-if="song.usesWeights"
+              class="weights"
+              :class="getWeightClass(song.weightCategory)"
+            >
+              🏋️ {{ capitalize(song.weightCategory) }}
+            </span>
             <span class="classes">
               📚 {{ getClassNames(song.classIds) }}
             </span>
             <span class="tags">
-              🏷️ {{ getTagNames(song.tagIds) }}
+              🏷️
+              <span v-if="getTags(song.tagIds).length === 0">No tags</span>
+              <span
+                v-for="tag in getTags(song.tagIds)"
+                :key="tag.id"
+                class="tag-pill"
+                :style="{ backgroundColor: tag.color }"
+              >
+                {{ tag.name }}
+              </span>
             </span>
           </div>
         </div>
@@ -122,7 +152,10 @@ async function handleDelete(song: Song) {
 
 <style scoped>
 .song-library {
-  padding: 1rem;
+  padding: 0 1rem;
+  max-width: 800px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .header {
@@ -136,7 +169,7 @@ async function handleDelete(song: Song) {
 
 .header h2 {
   margin: 0;
-  color: #2c3e50;
+  color: var(--color-heading);
 }
 
 .header-actions {
@@ -147,13 +180,13 @@ async function handleDelete(song: Song) {
 .loading {
   text-align: center;
   padding: 3rem;
-  color: #666;
+  color: var(--color-text-light);
 }
 
 .empty-state {
   text-align: center;
   padding: 3rem;
-  color: #666;
+  color: var(--color-text-light);
 }
 
 .empty-state p {
@@ -171,15 +204,15 @@ async function handleDelete(song: Song) {
   justify-content: space-between;
   align-items: center;
   padding: 1rem;
-  background: #fff;
-  border: 1px solid #e0e0e0;
+  background: var(--color-background-soft);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   transition: box-shadow 0.2s, border-color 0.2s;
 }
 
 .song-card:hover {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  border-color: #3498db;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); /* This shadow works for both modes */
+  border-color: var(--color-primary);
 }
 
 .song-info {
@@ -190,7 +223,7 @@ async function handleDelete(song: Song) {
 .song-name {
   margin: 0 0 0.5rem;
   font-size: 1.1rem;
-  color: #2c3e50;
+  color: var(--color-heading);
 }
 
 .song-meta {
@@ -198,13 +231,38 @@ async function handleDelete(song: Song) {
   flex-wrap: wrap;
   gap: 1rem;
   font-size: 0.85rem;
-  color: #666;
+  color: var(--color-text-light);
 }
 
 .song-meta span {
   display: flex;
   align-items: center;
   gap: 0.25rem;
+}
+
+.tag-pill {
+  padding: 0.25rem 0.6rem;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-text-inverted);
+  margin-left: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+}
+
+.weights.weight-light {
+  font-weight: bold;
+  color: var(--color-success);
+}
+.weights.weight-normal {
+  font-weight: bold;
+  color: var(--color-warning);
+}
+.weights.weight-heavy {
+  font-weight: bold;
+  color: var(--color-error);
 }
 
 .song-actions {
@@ -225,21 +283,21 @@ async function handleDelete(song: Song) {
 }
 
 .btn-primary {
-  background: #3498db;
-  color: white;
+  background: var(--color-primary);
+  color: var(--color-text-inverted);
 }
 
 .btn-primary:hover {
-  background: #2980b9;
+  background: var(--color-primary-hover);
 }
 
 .btn-secondary {
-  background: #e9ecef;
-  color: #495057;
+  background: var(--color-secondary);
+  color: var(--color-text);
 }
 
 .btn-secondary:hover {
-  background: #dee2e6;
+  background: var(--color-secondary-hover);
 }
 
 .btn-icon {
@@ -250,14 +308,15 @@ async function handleDelete(song: Song) {
   padding: 0.5rem;
   border-radius: 4px;
   transition: background-color 0.2s;
+  color: var(--color-text); /* Ensure icon color adapts */
 }
 
 .btn-icon:hover {
-  background: #f0f0f0;
+  background: var(--color-background-mute);
 }
 
 .btn-icon.btn-danger:hover {
-  background: #fee;
+  background: var(--color-primary-soft);
 }
 
 @media (max-width: 600px) {

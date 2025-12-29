@@ -85,8 +85,13 @@ defineProps<{
 <style scoped>
 .app-header {
   padding: 1.5rem 0 1rem;
-  border-bottom: 2px solid #e0e0e0;
+  border-bottom: 2px solid var(--color-border);
   margin-bottom: 1.5rem;
+  max-width: 800px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1rem;
+  padding-right: 1rem;
 }
 
 .header-top {
@@ -115,11 +120,11 @@ defineProps<{
 .header-top h1 {
   margin: 0;
   font-size: 2rem;
-  color: #2c3e50;
+  color: var(--color-heading);
 }
 .tagline {
   margin: 0.5rem 0 0;
-  color: #888;
+  color: var(--color-text-light);
   font-size: 0.95rem;
 }
 .header-nav {
@@ -133,27 +138,27 @@ defineProps<{
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1.25rem;
-  background: #f8f9fa;
-  border: 2px solid transparent;
+  background: var(--color-background-soft);
+  border: 2px solid var(--color-border);
   border-radius: 8px;
   font-size: 0.95rem;
   font-weight: 500;
-  color: #495057;
+  color: var(--color-text);
   cursor: pointer;
   transition: all 0.2s;
 }
 .nav-btn:hover {
-  background: #e9ecef;
-  border-color: #dee2e6;
+  background: var(--color-background-mute);
+  border-color: var(--color-border-hover);
 }
 .nav-btn.active {
-  background: #3498db;
-  color: white;
-  border-color: #2980b9;
+  background: var(--color-primary);
+  color: var(--color-text-inverted);
+  border-color: var(--color-primary-hover);
 }
 .nav-btn.active .badge {
   background: rgba(255, 255, 255, 0.3);
-  color: white;
+  color: var(--color-text-inverted);
 }
 .badge {
   display: inline-flex;
@@ -162,25 +167,29 @@ defineProps<{
   min-width: 24px;
   height: 24px;
   padding: 0 0.5rem;
-  background: #e9ecef;
+  background: var(--color-secondary);
   border-radius: 12px;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #495057;
+  color: var(--color-text);
 }
 
 .sync-btn {
-  background-color: #2ecc71;
-  color: white;
-  border-color: #27ae60;
+  background-color: var(--color-success);
+  color: var(--color-text-inverted);
+  border-color: var(--color-success);
 }
 
 .sync-btn:hover {
-  background-color: #27ae60;
-  border-color: #27ae60;
+  background-color: var(--color-success);
+  border-color: var(--color-success);
 }
 
 @media (max-width: 600px) {
+  .app-header {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
   .header-top h1 {
     font-size: 1.5rem;
   }

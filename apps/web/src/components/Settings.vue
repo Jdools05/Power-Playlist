@@ -50,7 +50,9 @@ async function logout() {
 
 <style scoped>
 .settings-page {
-  padding: 1rem;
+  padding: 0 1rem;
+  max-width: 800px;
+  margin: 0 auto;
 }
 
 .setting-section {
@@ -58,7 +60,7 @@ async function logout() {
   padding: 1.5rem;
   border-radius: 8px;
   margin-bottom: 1.5rem;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05); /* Keep as is for now, works in both */
 }
 
 .setting-section h3 {
@@ -119,10 +121,10 @@ async function logout() {
 /* Toggle Switch Styles */
 .toggle-switch {
   position: relative;
-  display: inline-block;
-  width: 40px;
+  display: inline-flex; /* Changed to inline-flex to align span text */
+  align-items: center; /* Vertically align items */
+  width: 140px; /* Adjust width to accommodate text */
   height: 24px;
-  margin-right: 10px;
 }
 
 .toggle-switch input {
@@ -136,11 +138,12 @@ async function logout() {
   cursor: pointer;
   top: 0;
   left: 0;
-  right: 0;
+  width: 40px; /* Fixed width for the slider itself */
   bottom: 0;
-  background-color: var(--color-background-mute);
+  background-color: var(--color-secondary); /* Use variable */
   transition: .4s;
   border-radius: 24px;
+  border: 1px solid var(--color-heading); /* Changed border to match inner switch */
 }
 
 .slider:before {
@@ -150,20 +153,28 @@ async function logout() {
   width: 16px;
   left: 4px;
   bottom: 4px;
-  background-color: white;
+  background-color: var(--color-heading); /* Changed to an even darker variable */
   transition: .4s;
   border-radius: 50%;
 }
 
 input:checked + .slider {
-  background-color: var(--color-primary);
+  background-color: var(--color-primary); /* Use variable */
+  border-color: var(--color-primary); /* Ensure border matches checked background */
 }
 
 input:focus + .slider {
-  box-shadow: 0 0 1px var(--color-primary);
+  border-color: var(--color-primary); /* Change border color on focus */
+  box-shadow: 0 0 0 3px var(--color-primary-soft); /* Enhance box-shadow for better visibility */
 }
 
 input:checked + .slider:before {
   transform: translateX(16px);
+}
+
+/* Text next to the toggle switch */
+.toggle-switch span:last-child {
+  margin-left: 48px; /* Space for the slider */
+  color: var(--color-text); /* Ensure text is visible */
 }
 </style>
