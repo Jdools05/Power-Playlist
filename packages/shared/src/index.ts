@@ -43,6 +43,8 @@ export interface Tag {
   updatedAt: Date;
 }
 
+export type WeightCategory = 'light' | 'normal' | 'heavy';
+
 /**
  * Represents a song in the library.
  * Songs can be added to playlists and have multiple choreographies.
@@ -54,6 +56,8 @@ export interface Song {
   spotifyId?: string; // Optional Spotify track ID for future integration
   classIds: number[]; // Associated exercise class IDs
   tagIds: number[]; // Associated tag IDs
+  usesWeights?: boolean;
+  weightCategory?: WeightCategory;
   createdAt: Date;
   updatedAt: Date;
 }

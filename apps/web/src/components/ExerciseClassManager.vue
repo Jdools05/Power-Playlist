@@ -212,7 +212,9 @@ async function handleDelete(exerciseClass: ExerciseClass) {
 
 <style scoped>
 .class-manager {
-  padding: 1rem;
+  padding: 0 1rem;
+  max-width: 800px;
+  margin: 0 auto;
 }
 
 .header {
@@ -221,13 +223,13 @@ async function handleDelete(exerciseClass: ExerciseClass) {
 
 .header h2 {
   margin: 0 0 0.5rem;
-  color: #2c3e50;
+  color: var(--color-heading);
 }
 
 .limit-info {
   margin: 0;
   font-size: 0.9rem;
-  color: #666;
+  color: var(--color-text-light);
 }
 
 .action-bar {
@@ -237,7 +239,7 @@ async function handleDelete(exerciseClass: ExerciseClass) {
 .empty-state {
   text-align: center;
   padding: 3rem;
-  color: #666;
+  color: var(--color-text-light);
 }
 
 .empty-state p {
@@ -246,7 +248,7 @@ async function handleDelete(exerciseClass: ExerciseClass) {
 
 .hint {
   font-size: 0.9rem;
-  color: #888;
+  color: var(--color-text-light);
 }
 
 .class-list {
@@ -260,8 +262,8 @@ async function handleDelete(exerciseClass: ExerciseClass) {
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 1rem;
-  background: #fff;
-  border: 1px solid #e0e0e0;
+  background: var(--color-background-soft);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   transition: box-shadow 0.2s;
 }
@@ -280,13 +282,13 @@ async function handleDelete(exerciseClass: ExerciseClass) {
 
 .class-name {
   font-weight: 500;
-  color: #2c3e50;
+  color: var(--color-heading);
   font-size: 1rem;
 }
 
 .class-description {
   font-size: 0.85rem;
-  color: #666;
+  color: var(--color-text-light);
   margin-top: 0.25rem;
 }
 
@@ -303,19 +305,20 @@ async function handleDelete(exerciseClass: ExerciseClass) {
   padding: 0.5rem;
   border-radius: 4px;
   transition: background-color 0.2s;
+  color: var(--color-text); /* Ensure icon color adapts */
 }
 
 .btn-icon:hover {
-  background: #f0f0f0;
+  background: var(--color-background-mute);
 }
 
 .btn-icon.btn-danger:hover {
-  background: #fee;
+  background: var(--color-primary-soft);
 }
 
 /* Class Form */
 .class-form {
-  background: #fff;
+  background: var(--color-background-soft);
   padding: 1.5rem;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -323,7 +326,7 @@ async function handleDelete(exerciseClass: ExerciseClass) {
 
 .class-form h3 {
   margin: 0 0 1.5rem;
-  color: #2c3e50;
+  color: var(--color-heading);
 }
 
 .form-group {
@@ -334,32 +337,32 @@ label {
   display: block;
   margin-bottom: 0.5rem;
   font-weight: 500;
-  color: #555;
+  color: var(--color-text);
 }
 
 input,
 textarea {
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid #ddd;
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   font-size: 1rem;
   font-family: inherit;
-  background: #fff;
-  color: #2c3e50;
+  background: var(--color-background);
+  color: var(--color-text);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 input:focus,
 textarea:focus {
   outline: none;
-  border-color: #3498db;
-  box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
 }
 
 input:disabled,
 textarea:disabled {
-  background: #f5f5f5;
+  background: var(--color-background-mute);
   cursor: not-allowed;
 }
 
@@ -390,20 +393,20 @@ textarea {
 }
 
 .btn-primary {
-  background: #3498db;
-  color: white;
+  background: var(--color-primary);
+  color: var(--color-text-inverted);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #2980b9;
+  background: var(--color-primary-hover);
 }
 
 .btn-secondary {
-  background: #e9ecef;
-  color: #495057;
+  background: var(--color-secondary);
+  color: var(--color-text);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #dee2e6;
+  background: var(--color-secondary-hover);
 }
 </style>

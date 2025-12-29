@@ -5,9 +5,10 @@
   Allows adding/removing songs from the playlist.
 -->
 <script setup lang="ts">
-import { computed } from 'vue';
-import { usePlaylistsStore, useSongsStore, useClassesStore } from '../stores';
-import type { Playlist, Song } from '../types';
+import { computed, ref, watch } from 'vue';
+import draggable from 'vuedraggable';
+import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore } from '../stores';
+import type { Playlist, Song, Tag, WeightCategory } from 'shared';
 
 // Props
 const props = defineProps<{
@@ -23,16 +24,74 @@ const emit = defineEmits<{
 const playlistsStore = usePlaylistsStore();
 const songsStore = useSongsStore();
 const classesStore = useClassesStore();
+const tagsStore = useTagsStore();
+
+const selectedSongs = ref<number[]>([]);
 
 // Get songs in this playlist
 const playlistSongs = computed(() => {
   return playlistsStore.getPlaylistSongs(props.playlist.id!);
 });
 
+// Draggable songs list
+const draggableSongs = ref<Song[]>([]);
+watch(
+  playlistSongs,
+  newSongs => {
+    draggableSongs.value = [...newSongs];
+  },
+  { immediate: true }
+);
+
+/**
+ * Handle song reordering.
+ */
+async function onDragEnd() {
+  if (props.playlist.id) {
+    const newSongIds = draggableSongs.value.map(s => s.id!);
+    await playlistsStore.reorderPlaylistSongs(props.playlist.id, newSongIds);
+  }
+}
+
+/**
+ * Move selected songs to the top of the playlist.
+ */
+async function snapToTop() {
+  if (props.playlist.id && selectedSongs.value.length > 0) {
+    const currentSongIds = draggableSongs.value.map(s => s.id!);
+    
+    const selectedIds = new Set(selectedSongs.value);
+    
+    const snappedSongs = currentSongIds.filter(id => selectedIds.has(id));
+    const remainingSongs = currentSongIds.filter(id => !selectedIds.has(id));
+    
+    const newSongIds = [...snappedSongs, ...remainingSongs];
+    
+    await playlistsStore.reorderPlaylistSongs(props.playlist.id, newSongIds);
+    
+    selectedSongs.value = [];
+  }
+}
+
+// Select all songs
+const selectAll = computed({
+  get: () =>
+    playlistSongs.value.length > 0 &&
+    selectedSongs.value.length === playlistSongs.value.length,
+  set: value => {
+    if (value) {
+      selectedSongs.value = playlistSongs.value.map(s => s.id!);
+    } else {
+      selectedSongs.value = [];
+    }
+  },
+});
+
 // Get available songs not in the playlist
 const availableSongs = computed(() => {
+  const songIdsInPlaylist = new Set(playlistSongs.value.map(s => s.id));
   return songsStore.songs.filter(
-    song => song.id && !props.playlist.songIds.includes(song.id)
+    song => song.id && !songIdsInPlaylist.has(song.id)
   );
 });
 
@@ -52,6 +111,30 @@ function getClassNames(song: Song): string {
     .join(', ') || 'No classes';
 }
 
+function getWeightClass(category: WeightCategory | undefined) {
+  if (!category) return '';
+  switch (category) {
+    case 'light': return 'weight-light';
+    case 'normal': return 'weight-normal';
+    case 'heavy': return 'weight-heavy';
+    default: return '';
+  }
+}
+
+function getTags(tagIds: number[]): Tag[] {
+  if (!tagIds) return [];
+  return tagIds
+    .map(id => tagsStore.tags.find(t => t.id === id))
+    .filter(Boolean) as Tag[];
+}
+
+function capitalize(str: string | undefined) {
+  if (!str) return '';
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
+const songsToAdd = ref<number[]>([]);
+
 /**
  * Add a song to the playlist.
  */
@@ -62,11 +145,35 @@ async function addToPlaylist(songId: number) {
 }
 
 /**
+ * Add selected songs to the playlist.
+ */
+async function addSelectedToPlaylist() {
+  if (props.playlist.id && songsToAdd.value.length > 0) {
+    for (const songId of songsToAdd.value) {
+      await playlistsStore.addSongToPlaylist(props.playlist.id, songId);
+    }
+    songsToAdd.value = [];
+  }
+}
+
+/**
  * Remove a song from the playlist.
  */
 async function removeFromPlaylist(songId: number) {
   if (props.playlist.id) {
     await playlistsStore.removeSongFromPlaylist(props.playlist.id, songId);
+  }
+}
+
+/**
+ * Remove selected songs from the playlist.
+ */
+async function removeSelectedFromPlaylist() {
+  if (props.playlist.id && selectedSongs.value.length > 0) {
+    for (const songId of selectedSongs.value) {
+      await playlistsStore.removeSongFromPlaylist(props.playlist.id, songId);
+    }
+    selectedSongs.value = [];
   }
 }
 </script>
@@ -94,43 +201,114 @@ async function removeFromPlaylist(songId: number) {
     <!-- Songs in Playlist -->
     <section class="section">
       <h3>Songs in Playlist</h3>
+
+      <!-- Actions bar -->
+      <div class="actions-bar">
+        <div class="button-group">
+          <button
+            class="btn btn-primary"
+            @click="snapToTop"
+            :disabled="selectedSongs.length === 0"
+          >
+            Snap to Top
+          </button>
+          <button
+            class="btn btn-danger"
+            @click="removeSelectedFromPlaylist"
+            :disabled="selectedSongs.length === 0"
+          >
+            Remove Selected
+          </button>
+        </div>
+        <div class="selection-controls">
+          <input type="checkbox" id="select-all" v-model="selectAll" />
+          <label for="select-all">Select All</label>
+        </div>
+      </div>
       
       <div v-if="playlistSongs.length === 0" class="empty">
         <p>No songs in this playlist yet.</p>
       </div>
       
-      <div v-else class="song-list">
-        <div
-          v-for="(song, index) in playlistSongs"
-          :key="song.id"
-          class="song-item"
-        >
-          <span class="song-number">{{ index + 1 }}</span>
-          <div class="song-info">
-            <span class="song-name">{{ song.name }}</span>
-            <span class="song-meta">
-              {{ songsStore.formatDuration(song.durationSeconds) }}
-              • {{ getClassNames(song) }}
-            </span>
-          </div>
-          <button
-            class="btn-icon btn-remove"
-            @click="removeFromPlaylist(song.id!)"
-            title="Remove from playlist"
+      <draggable
+        v-else
+        v-model="draggableSongs"
+        class="song-list"
+        item-key="id"
+        handle=".handle"
+        @end="onDragEnd"
+      >
+        <template #item="{ element: song, index }">
+          <div
+            class="song-item"
+            :class="{ selected: selectedSongs.includes(song.id!) }"
           >
-            ✕
-          </button>
-        </div>
-      </div>
+            <div class="handle">⠿</div>
+            <input
+              type="checkbox"
+              :value="song.id"
+              v-model="selectedSongs"
+              class="song-checkbox"
+            />
+            <span class="song-number">{{ index + 1 }}</span>
+            <div class="song-info">
+              <span class="song-name">{{ song.name }}</span>
+              <div class="song-meta">
+                <span>
+                  ⏱️ {{ songsStore.formatDuration(song.durationSeconds) }}
+                </span>
+                <span
+                  v-if="song.usesWeights"
+                  class="weights"
+                  :class="getWeightClass(song.weightCategory)"
+                >
+                  🏋️ {{ capitalize(song.weightCategory) }}
+                </span>
+                <span class="classes">
+                  📚 {{ getClassNames(song) }}
+                </span>
+                <span class="tags">
+                  🏷️
+                  <span v-if="getTags(song.tagIds).length === 0">No tags</span>
+                  <span
+                    v-for="tag in getTags(song.tagIds)"
+                    :key="tag.id"
+                    class="tag-pill"
+                    :style="{ backgroundColor: tag.color }"
+                  >
+                    {{ tag.name }}
+                  </span>
+                </span>
+              </div>
+            </div>
+            <button
+              class="btn-icon btn-remove"
+              @click="removeFromPlaylist(song.id!)"
+              title="Remove from playlist"
+            >
+              ✕
+            </button>
+          </div>
+        </template>
+      </draggable>
     </section>
 
     <!-- Add Songs Section -->
     <section class="section">
       <div class="section-header">
         <h3>Add Songs</h3>
-        <button class="btn btn-small" @click="emit('add-song')">
-          + New Song
-        </button>
+        <div class="button-group">
+          <button
+            class="btn btn-primary"
+            @click="addSelectedToPlaylist"
+            :disabled="songsToAdd.length === 0"
+          >
+            Add Selected
+          </button>
+          <button class="btn btn-small" @click="emit('add-song')">
+            + New Song
+          </button>
+        </div>
       </div>
       
       <div v-if="availableSongs.length === 0" class="empty">
@@ -142,21 +320,44 @@ async function removeFromPlaylist(songId: number) {
           v-for="song in availableSongs"
           :key="song.id"
           class="song-item"
+          :class="{ selected: songsToAdd.includes(song.id!) }"
         >
+          <input
+              type="checkbox"
+              :value="song.id"
+              v-model="songsToAdd"
+              class="song-checkbox"
+            />
           <div class="song-info">
             <span class="song-name">{{ song.name }}</span>
-            <span class="song-meta">
-              {{ songsStore.formatDuration(song.durationSeconds) }}
-              • {{ getClassNames(song) }}
-            </span>
+            <div class="song-meta">
+              <span>
+                ⏱️ {{ songsStore.formatDuration(song.durationSeconds) }}
+              </span>
+              <span
+                v-if="song.usesWeights"
+                class="weights"
+                :class="getWeightClass(song.weightCategory)"
+              >
+                🏋️ {{ capitalize(song.weightCategory) }}
+              </span>
+              <span class="classes">
+                📚 {{ getClassNames(song) }}
+              </span>
+              <span class="tags">
+                🏷️
+                <span v-if="getTags(song.tagIds).length === 0">No tags</span>
+                <span
+                  v-for="tag in getTags(song.tagIds)"
+                  :key="tag.id"
+                  class="tag-pill"
+                  :style="{ backgroundColor: tag.color }"
+                >
+                  {{ tag.name }}
+                </span>
+              </span>
+            </div>
           </div>
-          <button
-            class="btn-icon btn-add"
-            @click="addToPlaylist(song.id!)"
-            title="Add to playlist"
-          >
-            +
-          </button>
         </div>
       </div>
     </section>
@@ -165,49 +366,56 @@ async function removeFromPlaylist(songId: number) {
 
 <style scoped>
 .playlist-detail {
-  padding: 1rem;
+  padding: 0 1rem;
 }
 
 /* Header */
 .header {
   margin-bottom: 2rem;
+  max-width: 800px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .btn-back {
   padding: 0.5rem 1rem;
   margin-bottom: 1rem;
-  background: transparent;
-  border: 1px solid #ddd;
+  background: var(--color-background-soft);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   cursor: pointer;
   font-size: 0.9rem;
   transition: background-color 0.2s;
+  color: var(--color-text);
 }
 
 .btn-back:hover {
-  background: #f5f5f5;
+  background: var(--color-background-mute);
 }
 
 .header-info h2 {
   margin: 0 0 0.5rem;
-  color: #2c3e50;
+  color: var(--color-heading);
 }
 
 .header-info .description {
   margin: 0 0 0.5rem;
-  color: #666;
+  color: var(--color-text-light);
 }
 
 .header-info .meta {
   display: flex;
   gap: 0.5rem;
-  color: #888;
+  color: var(--color-text-light);
   font-size: 0.9rem;
 }
 
 /* Sections */
 .section {
   margin-bottom: 2rem;
+  max-width: 800px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .section-header {
@@ -219,7 +427,7 @@ async function removeFromPlaylist(songId: number) {
 
 .section h3 {
   margin: 0 0 1rem;
-  color: #2c3e50;
+  color: var(--color-heading);
   font-size: 1.1rem;
 }
 
@@ -227,11 +435,16 @@ async function removeFromPlaylist(songId: number) {
   margin-bottom: 0;
 }
 
+.button-group {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .empty {
   padding: 1.5rem;
   text-align: center;
-  color: #888;
-  background: #f8f9fa;
+  color: var(--color-text-light);
+  background: var(--color-background-soft);
   border-radius: 8px;
 }
 
@@ -247,19 +460,36 @@ async function removeFromPlaylist(songId: number) {
   align-items: center;
   gap: 1rem;
   padding: 0.75rem 1rem;
-  background: #f8f9fa;
+  background: var(--color-background-soft);
+  border: 1px solid var(--color-border); /* Added border */
   border-radius: 6px;
   transition: background-color 0.2s;
+  color: var(--color-text);
 }
 
 .song-item:hover {
-  background: #e9ecef;
+  background: var(--color-background-mute);
+}
+
+.song-item.selected {
+  background-color: var(--color-primary-soft);
+  border: 1px solid var(--color-primary);
+}
+
+.handle {
+  cursor: grab;
+  font-size: 1.2rem;
+  color: var(--color-text-light);
+}
+
+.song-checkbox {
+  margin-right: 0.5rem;
 }
 
 .song-number {
   width: 24px;
   text-align: center;
-  color: #888;
+  color: var(--color-text-light);
   font-weight: 500;
 }
 
@@ -272,19 +502,79 @@ async function removeFromPlaylist(songId: number) {
 
 .song-name {
   font-weight: 500;
-  color: #2c3e50;
+  color: var(--color-heading);
 }
 
 .song-meta {
   font-size: 0.85rem;
-  color: #888;
+  color: var(--color-text-light);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.song-meta span {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.tag-pill {
+  padding: 0.25rem 0.6rem;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-text-inverted);
+  display: inline-flex;
+  align-items: center;
+  text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+}
+
+.weights.weight-light {
+  font-weight: bold;
+  color: var(--color-success);
+}
+.weights.weight-normal {
+  font-weight: bold;
+  color: var(--color-warning);
+}
+.weights.weight-heavy {
+  font-weight: bold;
+  color: var(--color-error);
+}
+
+/* Actions */
+.actions-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  background-color: var(--color-background-soft);
+  border-radius: 8px;
+}
+
+.actions-bar .button-group {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.selection-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.selection-controls label {
+  font-size: 0.9rem;
+  color: var(--color-text);
 }
 
 /* Buttons */
 .btn {
   padding: 0.5rem 1rem;
-  background: #3498db;
-  color: white;
+  background: var(--color-primary);
+  color: var(--color-text-inverted);
   border: none;
   border-radius: 6px;
   cursor: pointer;
@@ -292,8 +582,22 @@ async function removeFromPlaylist(songId: number) {
   transition: background-color 0.2s;
 }
 
-.btn:hover {
-  background: #2980b9;
+.btn:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.btn:disabled {
+  background-color: var(--color-background-mute);
+  color: var(--color-text-light);
+  cursor: not-allowed;
+}
+
+.btn-danger {
+  background-color: var(--color-error);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: var(--color-error); /* already a darker version, so use the same variable */
 }
 
 .btn-small {
@@ -316,30 +620,30 @@ async function removeFromPlaylist(songId: number) {
 }
 
 .btn-add {
-  color: #27ae60;
+  color: var(--color-success);
   font-size: 1.2rem;
   font-weight: bold;
 }
 
 .btn-add:hover {
-  background: rgba(39, 174, 96, 0.1);
+  background: var(--color-background-mute);
 }
 
 .btn-remove {
-  color: #e74c3c;
+  color: var(--color-error);
 }
 
 .btn-remove:hover {
-  background: rgba(231, 76, 60, 0.1);
+  background: var(--color-background-mute);
 }
 
 /* Available songs styling */
 .song-list.available .song-item {
-  background: #fff;
-  border: 1px solid #e9ecef;
+  background: var(--color-background-soft);
+  border: 1px solid var(--color-border);
 }
 
 .song-list.available .song-item:hover {
-  border-color: #3498db;
+  border-color: var(--color-primary);
 }
 </style>

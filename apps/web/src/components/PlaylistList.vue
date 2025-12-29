@@ -104,24 +104,27 @@ function getDuration(playlist: Playlist): string {
 
 <style scoped>
 .playlist-list {
-  padding: 1rem;
+  padding: 0 1rem;
+  max-width: 800px;
+  margin: 0 auto;
 }
 
 h2 {
   margin-bottom: 1rem;
-  color: #333;
+  color: var(--color-heading);
 }
 
 .loading,
-.error,
 .empty {
   padding: 2rem;
   text-align: center;
-  color: #666;
+  color: var(--color-text-light);
 }
 
 .error {
-  color: #e74c3c;
+  padding: 2rem;
+  text-align: center;
+  color: var(--color-error); /* Keep specific error color */
 }
 
 .playlists {
@@ -135,14 +138,15 @@ h2 {
   justify-content: space-between;
   align-items: center;
   padding: 1rem;
-  background: #f8f9fa;
+  background: var(--color-background-soft);
+  border: 1px solid var(--color-border); /* Add border for contrast */
   border-radius: 8px;
   cursor: pointer;
   transition: background-color 0.2s, transform 0.1s;
 }
 
 .playlist-card:hover {
-  background: #e9ecef;
+  background: var(--color-background-mute);
   transform: translateX(4px);
 }
 
@@ -153,12 +157,12 @@ h2 {
 .playlist-info h3 {
   margin: 0 0 0.25rem;
   font-size: 1.1rem;
-  color: #2c3e50;
+  color: var(--color-heading);
 }
 
 .description {
   margin: 0 0 0.5rem;
-  color: #666;
+  color: var(--color-text-light);
   font-size: 0.9rem;
 }
 
@@ -166,7 +170,7 @@ h2 {
   display: flex;
   gap: 0.5rem;
   font-size: 0.85rem;
-  color: #888;
+  color: var(--color-text-light);
 }
 
 .playlist-actions {
@@ -182,9 +186,10 @@ h2 {
   font-size: 1rem;
   border-radius: 4px;
   transition: background-color 0.2s;
+  color: var(--color-text); /* Ensure icon color adapts */
 }
 
 .btn-icon:hover {
-  background: rgba(0, 0, 0, 0.1);
+  background: var(--color-background-mute);
 }
 </style>

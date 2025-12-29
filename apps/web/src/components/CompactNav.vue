@@ -81,11 +81,10 @@ defineProps<{
 
 <style scoped>
 .compact-nav {
-  background: #fff;
-  border-bottom: 2px solid #e0e0e0;
-  padding: 0.75rem 1rem;
+  background: var(--color-background);
+  border-bottom: 2px solid var(--color-border);
+  padding: 0.75rem 0; /* Adjusted padding to allow content to control horizontal padding */
   margin-bottom: 1rem;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
 .nav-content {
@@ -95,12 +94,13 @@ defineProps<{
   max-width: 800px;
   margin: 0 auto;
   gap: 1rem;
+  padding: 0 1rem; /* Added horizontal padding */
 }
 
 .title-section h2 {
   margin: 0;
   font-size: 1.25rem;
-  color: #2c3e50;
+  color: var(--color-heading);
   font-weight: 600;
 }
 
@@ -139,26 +139,26 @@ defineProps<{
   border-radius: 6px;
   font-size: 0.85rem;
   font-weight: 500;
-  color: #495057;
+  color: var(--color-text);
   cursor: pointer;
   transition: all 0.2s;
   white-space: nowrap;
 }
 
 .nav-link:hover {
-  background: #f8f9fa;
-  border-color: #dee2e6;
+  background: var(--color-background-soft);
+  border-color: var(--color-border-hover);
 }
 
 .nav-link.active {
-  background: #3498db;
-  color: white;
-  border-color: #2980b9;
+  background: var(--color-primary);
+  color: var(--color-text-inverted);
+  border-color: var(--color-primary-hover);
 }
 
 .nav-link.active .badge {
   background: rgba(255, 255, 255,.3);
-  color: white;
+  color: var(--color-text-inverted);
 }
 
 .badge {
@@ -168,11 +168,11 @@ defineProps<{
   min-width: 20px;
   height: 20px;
   padding: 0 0.4rem;
-  background: #e9ecef;
+  background: var(--color-secondary);
   border-radius: 10px;
   font-size: 0.7rem;
   font-weight: 600;
-  color: #495057;
+  color: var(--color-text);
 }
 
 @media (max-width: 700px) {

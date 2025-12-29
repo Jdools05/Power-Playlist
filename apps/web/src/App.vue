@@ -358,15 +358,15 @@ function handleCancel() {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  max-width: 800px;
-  margin: 0 auto;
-  padding: 0 1rem;
 }
 
 /* Main content */
 .app-main {
   flex: 1;
   padding: 0 0 1rem;
+  max-width: 800px;
+  margin: 0 auto;
+  width: 100%;
 }
 
 .loading-screen {
@@ -374,7 +374,7 @@ function handleCancel() {
   align-items: center;
   justify-content: center;
   min-height: 200px;
-  color: #666;
+  color: var(--color-text-light);
 }
 
 /* Action bar */
@@ -383,6 +383,7 @@ function handleCancel() {
   gap: 0.75rem;
   margin-bottom: 1rem;
   flex-wrap: wrap;
+  padding: 0 1rem; /* Add padding here for alignment */
 }
 
 .btn {
@@ -400,30 +401,33 @@ function handleCancel() {
 }
 
 .btn-primary {
-  background: #3498db;
-  color: white;
+  background: var(--color-primary);
+  color: var(--color-text-inverted);
 }
 
 .btn-primary:hover {
-  background: #2980b9;
+  background: var(--color-primary-hover);
 }
 
 .btn-secondary {
-  background: #e9ecef;
-  color: #495057;
+  background: var(--color-secondary);
+  color: var(--color-text);
 }
 
 .btn-secondary:hover {
-  background: #dee2e6;
+  background: var(--color-secondary-hover);
 }
 
 /* Footer */
 .app-footer {
   text-align: center;
   padding: 1rem 0;
-  border-top: 1px solid #eee;
-  color: #888;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-light);
   font-size: 0.85rem;
+  margin: 0 auto;
+  max-width: 800px;
+  width: 100%;
 }
 
 .app-footer p {

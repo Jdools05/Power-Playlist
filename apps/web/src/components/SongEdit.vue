@@ -7,7 +7,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useSongsStore, useClassesStore, useTagsStore } from '../stores';
-import type { Song } from '../types';
+import type { Song, WeightCategory } from 'shared';
 
 const props = defineProps<{
   song: Song;
@@ -29,6 +29,8 @@ const durationSeconds = ref(30);
 const spotifyId = ref('');
 const selectedClassIds = ref<number[]>([]);
 const selectedTagIds = ref<number[]>([]);
+const usesWeights = ref(false);
+const weightCategory = ref<WeightCategory>('normal');
 const isSubmitting = ref(false);
 
 // Computed total duration in seconds
@@ -46,6 +48,8 @@ onMounted(() => {
   spotifyId.value = props.song.spotifyId || '';
   selectedClassIds.value = [...props.song.classIds];
   selectedTagIds.value = props.song.tagIds ? [...props.song.tagIds] : [];
+  usesWeights.value = props.song.usesWeights || false;
+  weightCategory.value = props.song.weightCategory || 'normal';
 });
 
 /**
@@ -112,6 +116,8 @@ async function handleSubmit() {
       spotifyId: spotifyId.value.trim() || undefined,
       classIds: [...selectedClassIds.value],
       tagIds: [...selectedTagIds.value],
+      usesWeights: usesWeights.value,
+      weightCategory: usesWeights.value ? weightCategory.value : undefined,
     });
 
     emit('saved');
@@ -188,6 +194,57 @@ function handleCancel() {
         <small class="hint">
           You can find this in a Spotify track URL after "track/"
         </small>
+      </div>
+
+      <!-- Weights -->
+      <div class="form-group">
+        <label>Weights</label>
+        <div class="checkbox-group">
+          <input
+            id="uses-weights"
+            v-model="usesWeights"
+            type="checkbox"
+            :disabled="isSubmitting"
+          />
+          <label for="uses-weights">This song uses weights</label>
+        </div>
+      </div>
+
+      <!-- Weight Category -->
+      <div v-if="usesWeights" class="form-group">
+        <label>Weight Category</label>
+        <div class="radio-group">
+          <div class="radio-option">
+            <input
+              id="weight-light"
+              v-model="weightCategory"
+              type="radio"
+              value="light"
+              :disabled="isSubmitting"
+            />
+            <label for="weight-light">Light</label>
+          </div>
+          <div class="radio-option">
+            <input
+              id="weight-normal"
+              v-model="weightCategory"
+              type="radio"
+              value="normal"
+              :disabled="isSubmitting"
+            />
+            <label for="weight-normal">Normal</label>
+          </div>
+          <div class="radio-option">
+            <input
+              id="weight-heavy"
+              v-model="weightCategory"
+              type="radio"
+              value="heavy"
+              :disabled="isSubmitting"
+            />
+            <label for="weight-heavy">Heavy</label>
+          </div>
+        </div>
       </div>
       
       <!-- Exercise Classes -->
@@ -331,6 +388,30 @@ input:disabled {
 
 .duration-field span {
   color: #666;
+}
+
+/* Checkbox & Radio */
+.checkbox-group, .radio-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.checkbox-group input, .radio-group input {
+  width: auto;
+  accent-color: #3498db;
+}
+
+.checkbox-group label, .radio-option label {
+  margin: 0;
+  font-weight: 400;
+  color: #2c3e50;
+}
+
+.radio-group {
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 0.5rem;
 }
 
 /* Class and tag selection chips */

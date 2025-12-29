@@ -217,7 +217,9 @@ async function handleDelete(tag: Tag) {
 
 <style scoped>
 .tag-manager {
-  padding: 1rem;
+  padding: 0 1rem;
+  max-width: 800px;
+  margin: 0 auto;
 }
 
 .header {
@@ -226,7 +228,7 @@ async function handleDelete(tag: Tag) {
 
 .header h2 {
   margin: 0;
-  color: #2c3e50;
+  color: var(--color-heading);
 }
 
 .action-bar {
@@ -236,7 +238,7 @@ async function handleDelete(tag: Tag) {
 .empty-state {
   text-align: center;
   padding: 3rem;
-  color: #666;
+  color: var(--color-text-light);
 }
 
 .empty-state p {
@@ -245,7 +247,7 @@ async function handleDelete(tag: Tag) {
 
 .hint {
   font-size: 0.9rem;
-  color: #888;
+  color: var(--color-text-light);
 }
 
 .tag-list {
@@ -259,8 +261,8 @@ async function handleDelete(tag: Tag) {
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 1rem;
-  background: #fff;
-  border: 1px solid #e0e0e0;
+  background: var(--color-background-soft);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   transition: box-shadow 0.2s;
 }
@@ -280,13 +282,13 @@ async function handleDelete(tag: Tag) {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 2px solid #fff;
-  box-shadow: 0 0 0 1px #ddd;
+  border: 2px solid var(--color-background-soft);
+  box-shadow: 0 0 0 1px var(--color-border);
 }
 
 .tag-name {
   font-weight: 500;
-  color: #2c3e50;
+  color: var(--color-heading);
 }
 
 .tag-actions {
@@ -302,19 +304,20 @@ async function handleDelete(tag: Tag) {
   padding: 0.5rem;
   border-radius: 4px;
   transition: background-color 0.2s;
+  color: var(--color-text); /* Ensure icon color adapts */
 }
 
 .btn-icon:hover {
-  background: #f0f0f0;
+  background: var(--color-background-mute);
 }
 
 .btn-icon.btn-danger:hover {
-  background: #fee;
+  background: var(--color-primary-soft);
 }
 
 /* Tag Form */
 .tag-form {
-  background: #fff;
+  background: var(--color-background-soft);
   padding: 1.5rem;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -322,7 +325,7 @@ async function handleDelete(tag: Tag) {
 
 .tag-form h3 {
   margin: 0 0 1.5rem;
-  color: #2c3e50;
+  color: var(--color-heading);
 }
 
 .form-group {
@@ -333,28 +336,28 @@ label {
   display: block;
   margin-bottom: 0.5rem;
   font-weight: 500;
-  color: #555;
+  color: var(--color-text);
 }
 
 input {
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid #ddd;
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   font-size: 1rem;
-  background: #fff;
-  color: #2c3e50;
+  background: var(--color-background);
+  color: var(--color-text);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 input:focus {
   outline: none;
-  border-color: #3498db;
-  box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
 }
 
 input:disabled {
-  background: #f5f5f5;
+  background: var(--color-background-mute);
   cursor: not-allowed;
 }
 
@@ -384,8 +387,8 @@ input:disabled {
 }
 
 .color-option.selected {
-  border-color: #2c3e50;
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2c3e50;
+  border-color: var(--color-primary); /* Use primary color for selected state border */
+  box-shadow: 0 0 0 2px var(--color-background-soft), 0 0 0 4px var(--color-primary);
 }
 
 .color-option:disabled {
@@ -416,20 +419,20 @@ input:disabled {
 }
 
 .btn-primary {
-  background: #3498db;
-  color: white;
+  background: var(--color-primary);
+  color: var(--color-text-inverted);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #2980b9;
+  background: var(--color-primary-hover);
 }
 
 .btn-secondary {
-  background: #e9ecef;
-  color: #495057;
+  background: var(--color-secondary);
+  color: var(--color-text);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #dee2e6;
+  background: var(--color-secondary-hover);
 }
 </style>
