@@ -351,6 +351,7 @@ textarea {
   background: var(--color-background);
   color: var(--color-text);
   transition: border-color 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
 }
 
 input:focus,

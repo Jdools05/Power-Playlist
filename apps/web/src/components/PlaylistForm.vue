@@ -158,14 +158,15 @@ function handleCancel() {
 <style scoped>
 .playlist-form {
   padding: 1rem;
-  background: #fff;
+  background-color: var(--color-background-soft);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border: 1px solid var(--color-border);
 }
 
 h2 {
   margin: 0 0 1.5rem;
-  color: #2c3e50;
+  color: var(--color-heading);
 }
 
 .form-group {
@@ -176,32 +177,33 @@ label {
   display: block;
   margin-bottom: 0.5rem;
   font-weight: 500;
-  color: #555;
+  color: var(--color-text);
 }
 
 input,
 textarea {
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid #ddd;
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   font-size: 1rem;
-  background: #fff;
-  color: #2c3e50;
+  background-color: var(--color-background);
+  color: var(--color-text);
   font-family: inherit;
   transition: border-color 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
 }
 
 input:focus,
 textarea:focus {
   outline: none;
-  border-color: #3498db;
-  box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
 }
 
 input:disabled,
 textarea:disabled {
-  background: #f5f5f5;
+  background-color: var(--color-background-mute);
   cursor: not-allowed;
 }
 
@@ -233,20 +235,21 @@ textarea {
 }
 
 .btn-primary {
-  background: #3498db;
-  color: white;
+  background-color: var(--color-primary);
+  color: var(--color-text-inverted);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #2980b9;
+  background-color: var(--color-primary-hover);
 }
 
 .btn-secondary {
-  background: #e9ecef;
-  color: #495057;
+  background-color: var(--color-secondary);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #dee2e6;
+  background-color: var(--color-secondary-hover);
 }
 </style>
