@@ -93,18 +93,17 @@ defineProps<{
 .compact-nav {
   background: var(--color-background);
   border-bottom: 2px solid var(--color-border);
-  padding: 0.75rem 0; /* Adjusted padding to allow content to control horizontal padding */
-  margin-bottom: 1rem;
+  padding: 0.5rem 0;
+  margin-bottom: 0.5rem;
 }
 
 .nav-content {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  max-width: 1200px; /* Increased max-width for better use of space */
-  margin: 0 auto;
-  gap: 1rem;
+  margin: 0;
   padding: 0 1rem;
+  position: relative;
 }
 
 .nav-left h2 {
@@ -118,9 +117,11 @@ defineProps<{
 .nav-center {
   display: flex;
   justify-content: center;
-  flex: 1; /* Allows it to take up available space */
   gap: 0.5rem;
   flex-wrap: wrap; /* Allow navigation items to wrap on smaller screens */
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 .nav-right {
