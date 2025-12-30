@@ -349,6 +349,7 @@ input {
   background: #fff;
   color: #2c3e50;
   transition: border-color 0.2s, box-shadow 0.2s;
+  box-sizing: border-box; /* Fix for overflow issue */
 }
 
 input:focus {
