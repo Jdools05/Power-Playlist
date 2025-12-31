@@ -266,7 +266,6 @@ function handleCancel() {
       v-if="isInitialized"
       :current-section="activeSection"
       @navigate="handleNavigation"
-      @sync="handleSync"
       :title="headerTitle"
     />
 

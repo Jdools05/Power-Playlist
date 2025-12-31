@@ -1,12 +1,17 @@
 
 <script setup lang="ts">
 import { useAuthStore } from '../stores/authStore';
-import { useThemeStore } from '../stores'; // Import from barrel file
+import { useThemeStore, useSongsStore, usePlaylistsStore, useClassesStore, useTagsStore, useNotificationsStore } from '../stores'; // Import from barrel file
 import { API_BASE_URL } from '../config';
 import { storeToRefs } from 'pinia'; // Import storeToRefs
 
 const authStore = useAuthStore();
 const themeStore = useThemeStore();
+const songsStore = useSongsStore();
+const playlistsStore = usePlaylistsStore();
+const classesStore = useClassesStore();
+const tagsStore = useTagsStore();
+const notificationsStore = useNotificationsStore();
 const { isDarkMode } = storeToRefs(themeStore); // Destructure isDarkMode reactively
 
 function login() {
@@ -15,6 +20,38 @@ function login() {
 
 async function logout() {
   await authStore.logout();
+}
+
+async function handleSync() {
+  console.log('Syncing data to the backend...');
+  try {
+    const payload = {
+      songs: songsStore.songs,
+      playlists: playlistsStore.playlists,
+      classes: classesStore.classes,
+      tags: tagsStore.tags,
+      choreographies: songsStore.choreographies,
+    };
+
+    const response = await fetch(`${API_BASE_URL}/api/v1/sync`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const result = await response.json();
+    console.log('Sync successful:', result);
+    notificationsStore.showNotification('Data synced successfully!', 'success');
+  } catch (error) {
+    console.error('Failed to sync data:', error);
+    notificationsStore.showNotification('Failed to sync data. See console for details.', 'error');
+  }
 }
 </script>
 
@@ -29,6 +66,18 @@ async function logout() {
         <span class="slider round"></span>
         <span>Dark Mode</span>
       </label>
+    </div>
+
+    <div class="setting-section">
+      <h3>Data Sync</h3>
+      <div v-if="authStore.isAuthenticated">
+        <p>Sync your local data with the cloud.</p>
+        <button @click="handleSync" class="btn btn-success">Sync Now</button>
+      </div>
+      <div v-else>
+        <p>Please sign in to enable data sync.</p>
+        <button class="btn btn-success" disabled>Sync Now</button>
+      </div>
     </div>
 
     <div v-if="authStore.isAuthenticated && authStore.user" class="user-profile setting-section">
@@ -116,6 +165,19 @@ async function logout() {
 .btn-secondary:hover {
   background: var(--color-secondary-hover);
   transform: translateY(-1px);
+}
+.btn-success {
+  background: var(--color-success);
+  color: var(--color-text-inverted);
+}
+.btn-success:hover {
+  background: var(--color-success-hover);
+  transform: translateY(-1px);
+}
+.btn:disabled {
+  background-color: var(--color-disabled);
+  cursor: not-allowed;
+  transform: none;
 }
 
 /* Toggle Switch Styles */
