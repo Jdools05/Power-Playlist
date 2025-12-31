@@ -5,9 +5,10 @@
   Allows users to edit and delete songs, and manage tags.
 -->
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useSongsStore, useClassesStore, useTagsStore } from '../stores';
 import type { Song, WeightCategory, Tag } from 'shared';
+import SongFilter from './SongFilter.vue';
 
 const emit = defineEmits<{
   (e: 'edit', song: Song): void;
@@ -19,8 +20,10 @@ const songsStore = useSongsStore();
 const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
 
+const filteredSongs = ref<Song[]>([]);
+
 const sortedSongs = computed(() => {
-  return [...songsStore.songs].sort((a, b) => 
+  return [...filteredSongs.value].sort((a, b) => 
     a.name.localeCompare(b.name)
   );
 });
@@ -82,15 +85,24 @@ function capitalize(str: string | undefined) {
       </div>
     </div>
 
+    <SongFilter
+      :songs="songsStore.songs"
+      @update:filtered-songs="songs => filteredSongs = songs"
+    />
+
     <div v-if="songsStore.isLoading" class="loading">
       Loading songs...
     </div>
 
-    <div v-else-if="sortedSongs.length === 0" class="empty-state">
+    <div v-else-if="songsStore.songs.length === 0" class="empty-state">
       <p>No songs in your library yet.</p>
       <button class="btn btn-primary" @click="emit('add-song')">
         + Add Your First Song
       </button>
+    </div>
+    
+    <div v-else-if="sortedSongs.length === 0" class="empty-state">
+      <p>No songs match your current filters.</p>
     </div>
 
     <div v-else class="song-list">

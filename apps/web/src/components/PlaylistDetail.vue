@@ -9,6 +9,7 @@ import { computed, ref, watch } from 'vue';
 import draggable from 'vuedraggable';
 import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore } from '../stores';
 import type { Playlist, Song, Tag, WeightCategory } from 'shared';
+import SongFilter from './SongFilter.vue';
 
 // Props
 const props = defineProps<{
@@ -94,6 +95,8 @@ const availableSongs = computed(() => {
     song => song.id && !songIdsInPlaylist.has(song.id)
   );
 });
+
+const filteredAvailableSongs = ref<Song[]>([]);
 
 // Total duration
 const totalDuration = computed(() => {
@@ -310,14 +313,24 @@ async function removeSelectedFromPlaylist() {
           </button>
         </div>
       </div>
+
+      <SongFilter
+        :songs="availableSongs"
+        @update:filtered-songs="songs => filteredAvailableSongs = songs"
+        class="mb-4"
+      />
       
       <div v-if="availableSongs.length === 0" class="empty">
         <p>All songs are already in this playlist, or no songs exist.</p>
       </div>
+
+      <div v-else-if="filteredAvailableSongs.length === 0" class="empty">
+        <p>No songs match your current filters.</p>
+      </div>
       
       <div v-else class="song-list available">
         <div
-          v-for="song in availableSongs"
+          v-for="song in filteredAvailableSongs"
           :key="song.id"
           class="song-item"
           :class="{ selected: songsToAdd.includes(song.id!) }"
