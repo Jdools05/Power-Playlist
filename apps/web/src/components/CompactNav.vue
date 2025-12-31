@@ -9,7 +9,6 @@ import { useSongsStore, usePlaylistsStore, useAuthStore } from '../stores';
 
 const emit = defineEmits<{
   (e: 'navigate', view: 'playlists' | 'songs' | 'tags' | 'classes' | 'settings'): void;
-  (e: 'sync'): void;
 }>();
 
 const songsStore = useSongsStore();
@@ -76,13 +75,6 @@ defineProps<{
           title="Settings"
         >
           ⚙️ <span class="nav-label">Settings</span>
-        </button>
-        <button
-          class="nav-link sync-btn"
-          @click="emit('sync')"
-          title="Sync Data"
-        >
-          🔄 <span class="nav-label">Sync</span>
         </button>
       </div>
     </div>

@@ -66,6 +66,10 @@ fastify.get('/api/info', async (request, reply) => {
 
 // Sync endpoint to receive all data from the client
 fastify.post('/api/v1/sync', async (request, reply) => {
+  if (!request.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+
   const { songs, playlists, classes, tags, choreographies } = request.body as {
     songs: Song[];
     playlists: Playlist[];
@@ -74,59 +78,152 @@ fastify.post('/api/v1/sync', async (request, reply) => {
     choreographies: Choreography[];
   };
 
-  // Replace in-memory db with the client's data
-  db.songs = songs || [];
-  db.playlists = playlists || [];
-  db.classes = classes || [];
-  db.tags = tags || [];
-  db.choreographies = choreographies || [];
+  // Filter out the old data for the current user
+  const userId = request.session.user.id;
+  db.songs = db.songs.filter(s => s.userId !== userId);
+  db.playlists = db.playlists.filter(p => p.userId !== userId);
+  db.classes = db.classes.filter(c => c.userId !== userId);
+  db.tags = db.tags.filter(t => t.userId !== userId);
+  db.choreographies = db.choreographies.filter(c => c.userId !== userId);
 
-  fastify.log.info('Database synced with client data');
+  // Add the new data from the client
+  db.songs.push(...(songs || []).map(s => ({ ...s, userId })));
+  db.playlists.push(...(playlists || []).map(p => ({ ...p, userId })));
+  db.classes.push(...(classes || []).map(c => ({ ...c, userId })));
+  db.tags.push(...(tags || []).map(t => ({ ...t, userId })));
+  db.choreographies.push(...(choreographies || []).map(c => ({ ...c, userId })));
+
+  fastify.log.info(`Database synced for user ${userId}`);
 
   return { status: 'success', message: 'Data synced successfully' };
 });
 
 // CRUD endpoints for Songs
-fastify.get('/api/v1/songs', async () => db.songs);
-fastify.get<{ Params: { id: string } }>('/api/v1/songs/:id', async (req) => db.songs.find(s => s.id === +req.params.id));
-fastify.post<{ Body: Song }>('/api/v1/songs', async (req) => {
-  const newSong = { ...req.body, id: db.songs.length + 1, createdAt: new Date(), updatedAt: new Date() };
+fastify.get('/api/v1/songs', async (request, reply) => {
+  if (!request.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  return db.songs.filter(s => s.userId === request.session.user!.id);
+});
+fastify.get<{ Params: { id: string } }>('/api/v1/songs/:id', async (req, reply) => {
+  if (!req.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  const song = db.songs.find(s => s.id === +req.params.id && s.userId === req.session.user!.id);
+  if (!song) {
+    return reply.status(404).send({ message: 'Song not found' });
+  }
+  return song;
+});
+fastify.post<{ Body: Song }>('/api/v1/songs', async (req, reply) => {
+  if (!req.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  const newSong = { ...req.body, id: db.songs.length + 1, userId: req.session.user.id, createdAt: new Date(), updatedAt: new Date() };
   db.songs.push(newSong);
   return newSong;
 });
 
 // CRUD endpoints for Playlists
-fastify.get('/api/v1/playlists', async () => db.playlists);
-fastify.get<{ Params: { id: string } }>('/api/v1/playlists/:id', async (req) => db.playlists.find(p => p.id === +req.params.id));
-fastify.post<{ Body: Playlist }>('/api/v1/playlists', async (req) => {
-  const newPlaylist = { ...req.body, id: db.playlists.length + 1, createdAt: new Date(), updatedAt: new Date() };
+fastify.get('/api/v1/playlists', async (request, reply) => {
+  if (!request.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  return db.playlists.filter(p => p.userId === request.session.user!.id);
+});
+fastify.get<{ Params: { id: string } }>('/api/v1/playlists/:id', async (req, reply) => {
+  if (!req.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  const playlist = db.playlists.find(p => p.id === +req.params.id && p.userId === req.session.user!.id);
+  if (!playlist) {
+    return reply.status(404).send({ message: 'Playlist not found' });
+  }
+  return playlist;
+});
+fastify.post<{ Body: Playlist }>('/api/v1/playlists', async (req, reply) => {
+  if (!req.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  const newPlaylist = { ...req.body, id: db.playlists.length + 1, userId: req.session.user.id, createdAt: new Date(), updatedAt: new Date() };
   db.playlists.push(newPlaylist);
   return newPlaylist;
 });
 
 // CRUD endpoints for Classes
-fastify.get('/api/v1/classes', async () => db.classes);
-fastify.get<{ Params: { id: string } }>('/api/v1/classes/:id', async (req) => db.classes.find(c => c.id === +req.params.id));
-fastify.post<{ Body: ExerciseClass }>('/api/v1/classes', async (req) => {
-  const newClass = { ...req.body, id: db.classes.length + 1, createdAt: new Date(), updatedAt: new Date() };
+fastify.get('/api/v1/classes', async (request, reply) => {
+  if (!request.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  return db.classes.filter(c => c.userId === request.session.user!.id);
+});
+fastify.get<{ Params: { id: string } }>('/api/v1/classes/:id', async (req, reply) => {
+  if (!req.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  const classItem = db.classes.find(c => c.id === +req.params.id && c.userId === req.session.user!.id);
+  if (!classItem) {
+    return reply.status(404).send({ message: 'Class not found' });
+  }
+  return classItem;
+});
+fastify.post<{ Body: ExerciseClass }>('/api/v1/classes', async (req, reply) => {
+  if (!req.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  const newClass = { ...req.body, id: db.classes.length + 1, userId: req.session.user.id, createdAt: new Date(), updatedAt: new Date() };
   db.classes.push(newClass);
   return newClass;
 });
 
 // CRUD endpoints for Tags
-fastify.get('/api/v1/tags', async () => db.tags);
-fastify.get<{ Params: { id: string } }>('/api/v1/tags/:id', async (req) => db.tags.find(t => t.id === +req.params.id));
-fastify.post<{ Body: Tag }>('/api/v1/tags', async (req) => {
-  const newTag = { ...req.body, id: db.tags.length + 1, createdAt: new Date(), updatedAt: new Date() };
+fastify.get('/api/v1/tags', async (request, reply) => {
+  if (!request.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  return db.tags.filter(t => t.userId === request.session.user!.id);
+});
+fastify.get<{ Params: { id: string } }>('/api/v1/tags/:id', async (req, reply) => {
+  if (!req.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  const tag = db.tags.find(t => t.id === +req.params.id && t.userId === req.session.user!.id);
+  if (!tag) {
+    return reply.status(404).send({ message: 'Tag not found' });
+  }
+  return tag;
+});
+fastify.post<{ Body: Tag }>('/api/v1/tags', async (req, reply) => {
+  if (!req.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  const newTag = { ...req.body, id: db.tags.length + 1, userId: req.session.user.id, createdAt: new Date(), updatedAt: new Date() };
   db.tags.push(newTag);
   return newTag;
 });
 
 // CRUD endpoints for Choreographies
-fastify.get('/api/v1/choreographies', async () => db.choreographies);
-fastify.get<{ Params: { id: string } }>('/api/v1/choreographies/:id', async (req) => db.choreographies.find(c => c.id === +req.params.id));
-fastify.post<{ Body: Choreography }>('/api/v1/choreographies', async (req) => {
-  const newChoreography = { ...req.body, id: db.choreographies.length + 1, createdAt: new Date(), updatedAt: new Date() };
+fastify.get('/api/v1/choreographies', async (request, reply) => {
+  if (!request.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  return db.choreographies.filter(c => c.userId === request.session.user!.id);
+});
+fastify.get<{ Params: { id: string } }>('/api/v1/choreographies/:id', async (req, reply) => {
+  if (!req.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  const choreography = db.choreographies.find(c => c.id === +req.params.id && c.userId === req.session.user!.id);
+  if (!choreography) {
+    return reply.status(404).send({ message: 'Choreography not found' });
+  }
+  return choreography;
+});
+fastify.post<{ Body: Choreography }>('/api/v1/choreographies', async (req, reply) => {
+  if (!req.session.user) {
+    return reply.status(401).send({ message: 'Unauthorized' });
+  }
+  const newChoreography = { ...req.body, id: db.choreographies.length + 1, userId: req.session.user.id, createdAt: new Date(), updatedAt: new Date() };
   db.choreographies.push(newChoreography);
   return newChoreography;
 });
