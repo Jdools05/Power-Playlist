@@ -1,8 +1,8 @@
 
 import { FastifyInstance } from 'fastify';
 import oauthPlugin from '@fastify/oauth2';
-import { db } from './db';
-import { User } from '@power-playlist/shared';
+import { prisma } from './db';
+import { toSharedUser } from './adapters';
 
 declare module 'fastify' {
   interface Session {
@@ -10,6 +10,13 @@ declare module 'fastify' {
       id: string;
     }
   }
+}
+
+interface GoogleUser {
+    id: string;
+    name: string;
+    email: string;
+    picture: string;
 }
 
 
@@ -33,39 +40,32 @@ export function registerAuthRoutes(fastify: FastifyInstance) {
     },
     startRedirectPath: '/auth/google',
     callbackUri: `${process.env.VITE_API_BASE_URL || 'http://localhost:3000'}/auth/google/callback`,
-    successRedirect: `${process.env.VITE_FRONTEND_BASE_URL || 'http://localhost:5173'}/settings`
   });
 
 
 
   fastify.get('/auth/google/callback', async function (request, reply) {
-    const { token } = await this.googleOAuth2.getAccessTokenFromAuthorizationCodeFlow(request);
+    const { token } = await fastify.googleOAuth2.getAccessTokenFromAuthorizationCodeFlow(request);
     
     const googleUser = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
         headers: {
             'Authorization': `Bearer ${token.access_token}`
         }
-    }).then(res => res.json());
+    }).then(res => res.json()) as GoogleUser;
 
-    let user = db.users.find(u => u.id === googleUser.id);
-
-    if (!user) {
-        const newUser: User = {
-            id: googleUser.id,
-            name: googleUser.name,
-            email: googleUser.email,
-            avatarUrl: googleUser.picture,
-            createdAt: new Date(),
-            updatedAt: new Date()
-        };
-        db.users.push(newUser);
-        user = newUser;
-    } else {
-        user.name = googleUser.name;
-        user.email = googleUser.email;
-        user.avatarUrl = googleUser.picture;
-        user.updatedAt = new Date();
-    }
+    const user = await prisma.user.upsert({
+      where: { email: googleUser.email },
+      update: {
+        name: googleUser.name,
+        avatarUrl: googleUser.picture,
+      },
+      create: {
+        id: googleUser.id,
+        name: googleUser.name,
+        email: googleUser.email,
+        avatarUrl: googleUser.picture,
+      },
+    });
     
     request.session.user = { id: user.id };
 
@@ -75,8 +75,10 @@ export function registerAuthRoutes(fastify: FastifyInstance) {
 
   fastify.get('/me', async (request, reply) => {
     if (request.session.user) {
-      const user = db.users.find(u => u.id === request.session.user!.id);
-      return user;
+      const user = await prisma.user.findUnique({ where: { id: request.session.user.id } });
+      if (user) {
+        return toSharedUser(user);
+      }
     }
     reply.code(401).send({ error: 'Unauthorized' });
   });

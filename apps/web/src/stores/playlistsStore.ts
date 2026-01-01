@@ -197,6 +197,16 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   }
 
+  async function clear() {
+    await db.playlists.clear();
+    playlists.value = [];
+  }
+
+  async function bulkAdd(data: Playlist[]) {
+    await db.playlists.bulkAdd(data);
+    await loadPlaylists();
+  }
+
   return {
     // State
     playlists,
@@ -210,6 +220,8 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     addSongToPlaylist,
     removeSongFromPlaylist,
     reorderPlaylistSongs,
+    clear,
+    bulkAdd,
     // Getters
     getPlaylistById,
     getPlaylistSongs,

@@ -8,7 +8,7 @@
 import { computed, ref, watch } from 'vue';
 import draggable from 'vuedraggable';
 import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore } from '../stores';
-import type { Playlist, Song, Tag, WeightCategory } from 'shared';
+import type { Playlist, Song, Tag, WeightCategory } from '@power-playlist/shared';
 import SongFilter from './SongFilter.vue';
 
 // Props
