@@ -14,10 +14,12 @@
     "@fastify/session": "^11.1.1",
     "@power-playlist/shared": "*",
     "@prisma/adapter-better-sqlite3": "^7.2.0",
+    "@prisma/adapter-pg": "^7.2.0",
     "@prisma/client": "^7.2.0",
     "better-sqlite3": "^12.5.0",
     "dotenv": "^17.2.3",
-    "fastify": "^5.2.0"
+    "fastify": "^5.2.0",
+    "pg": "^8.16.3"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
