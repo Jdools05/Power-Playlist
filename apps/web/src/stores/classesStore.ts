@@ -103,6 +103,16 @@ export const useClassesStore = defineStore('classes', () => {
     return classes.value.find(c => c.id === id);
   }
 
+  async function clear() {
+    await db.exerciseClasses.clear();
+    classes.value = [];
+  }
+
+  async function bulkAdd(data: ExerciseClass[]) {
+    await db.exerciseClasses.bulkAdd(data);
+    await loadClasses();
+  }
+
   return {
     // State
     classes,
@@ -114,5 +124,7 @@ export const useClassesStore = defineStore('classes', () => {
     updateClass,
     deleteClass,
     getClassById,
+    clear,
+    bulkAdd,
   };
 });

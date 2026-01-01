@@ -215,6 +215,20 @@ export const useSongsStore = defineStore('songs', () => {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   }
 
+  async function clear() {
+    await Promise.all([db.songs.clear(), db.choreographies.clear()]);
+    songs.value = [];
+    choreographies.value = [];
+  }
+
+  async function bulkAdd(data: { songs: Song[], choreographies: Choreography[] }) {
+    await Promise.all([
+        db.songs.bulkAdd(data.songs),
+        db.choreographies.bulkAdd(data.choreographies)
+    ]);
+    await loadAll();
+  }
+
   return {
     // State
     songs,
@@ -231,6 +245,8 @@ export const useSongsStore = defineStore('songs', () => {
     addChoreography,
     updateChoreography,
     deleteChoreography,
+    clear,
+    bulkAdd,
     // Getters
     getSongById,
     getChoreographiesForSong,

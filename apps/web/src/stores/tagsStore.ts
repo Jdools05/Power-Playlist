@@ -100,6 +100,16 @@ export const useTagsStore = defineStore('tags', () => {
     return tags.value.find(t => t.id === id);
   }
 
+  async function clear() {
+    await db.tags.clear();
+    tags.value = [];
+  }
+
+  async function bulkAdd(data: Tag[]) {
+    await db.tags.bulkAdd(data);
+    await loadTags();
+  }
+
   return {
     tags,
     isLoading,
@@ -109,5 +119,7 @@ export const useTagsStore = defineStore('tags', () => {
     updateTag,
     deleteTag,
     getTagById,
+    clear,
+    bulkAdd,
   };
 });

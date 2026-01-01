@@ -7,7 +7,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useSongsStore, useClassesStore, useTagsStore } from '../stores';
-import type { Song, WeightCategory } from 'shared';
+import type { Song, WeightCategory } from '@power-playlist/shared';
 
 const props = defineProps<{
   song: Song;

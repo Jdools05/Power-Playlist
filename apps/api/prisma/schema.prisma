@@ -1,0 +1,96 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+
+}
+
+model User {
+  id        String   @id
+  name      String
+  email     String   @unique
+  avatarUrl String?
+  darkMode  Boolean?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  playlists      Playlist[]
+  songs          Song[]
+  classes        ExerciseClass[]
+  tags           Tag[]
+  choreographies Choreography[]
+}
+
+model ExerciseClass {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  songs       Song[]   @relation("ClassesOnSongs")
+}
+
+model Choreography {
+  id          Int      @id @default(autoincrement())
+  songId      Int
+  song        Song     @relation(fields: [songId], references: [id])
+  name        String
+  usesWeights Boolean
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+}
+
+model Tag {
+  id        Int      @id @default(autoincrement())
+  name      String
+  color     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  songs     Song[]   @relation("TagsOnSongs")
+}
+
+enum WeightCategory {
+  light
+  normal
+  heavy
+}
+
+model Song {
+  id              Int            @id @default(autoincrement())
+  name            String
+  durationSeconds Int
+  spotifyId       String?
+  usesWeights     Boolean?
+  weightCategory  WeightCategory?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  userId          String
+  user            User           @relation(fields: [userId], references: [id])
+  choreographies  Choreography[]
+  classes         ExerciseClass[] @relation("ClassesOnSongs")
+  tags            Tag[]           @relation("TagsOnSongs")
+  playlists       Playlist[]      @relation("PlaylistsOnSongs")
+}
+
+model Playlist {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  songs       Song[]   @relation("PlaylistsOnSongs")
+}

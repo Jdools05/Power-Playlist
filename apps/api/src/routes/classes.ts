@@ -1,0 +1,41 @@
+import { FastifyInstance } from 'fastify';
+import type { CreateExerciseClassInput } from '@power-playlist/shared';
+import { prisma } from '../db';
+import { toSharedClass } from '../adapters';
+
+export function registerClassRoutes(fastify: FastifyInstance) {
+  // CRUD endpoints for Classes
+  fastify.get('/api/v1/classes', async (request, reply) => {
+    if (!request.session.user) {
+      return reply.status(401).send({ message: 'Unauthorized' });
+    }
+    const classes = await prisma.exerciseClass.findMany({
+        where: { userId: request.session.user.id }
+    });
+    return classes.map(toSharedClass);
+  });
+  fastify.get<{ Params: { id: string } }>('/api/v1/classes/:id', async (req, reply) => {
+    if (!req.session.user) {
+      return reply.status(401).send({ message: 'Unauthorized' });
+    }
+    const classItem = await prisma.exerciseClass.findFirst({
+        where: { id: +req.params.id, userId: req.session.user.id }
+    });
+    if (!classItem) {
+      return reply.status(404).send({ message: 'Class not found' });
+    }
+    return toSharedClass(classItem);
+  });
+  fastify.post<{ Body: CreateExerciseClassInput }>('/api/v1/classes', async (req, reply) => {
+    if (!req.session.user) {
+      return reply.status(401).send({ message: 'Unauthorized' });
+    }
+    const newClass = await prisma.exerciseClass.create({
+        data: {
+            ...req.body,
+            userId: req.session.user.id
+        }
+    });
+    return toSharedClass(newClass);
+  });
+}
