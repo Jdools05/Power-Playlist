@@ -20,6 +20,7 @@ import ExerciseClassManager from './components/ExerciseClassManager.vue';
 import Notification from './components/Notification.vue';
 import Settings from './components/Settings.vue';
 import ConflictResolutionModal from './components/ConflictResolutionModal.vue';
+import SyncStatus from './components/SyncStatus.vue';
 import { API_BASE_URL } from './config';
 import type { Playlist, Song } from './types';
 
@@ -236,6 +237,7 @@ function handleCancel() {
   <div class="app">
     <Notification />
     <ConflictResolutionModal />
+    <SyncStatus />
     <CompactNav
       v-if="isInitialized"
       :current-section="activeSection"

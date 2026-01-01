@@ -10,6 +10,7 @@ import { ref } from 'vue';
 import { db } from '../db';
 import type { Playlist, CreatePlaylistInput, Song } from '../types';
 import { useSongsStore } from './songsStore';
+import { useSyncStatusStore } from './syncStatusStore';
 import { LIMITS, LIMIT_MESSAGES } from '../constants';
 import * as syncService from '../services/syncService';
 
@@ -41,6 +42,8 @@ export const usePlaylistsStore = defineStore('playlists', () => {
    * Fetches server data, applies local patches, and attempts to sync queued changes.
    */
   async function syncWithServer(): Promise<void> {
+    const syncStatusStore = useSyncStatusStore();
+    syncStatusStore.startSync();
     isLoading.value = true;
     error.value = null;
     try {
@@ -50,6 +53,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
       if (!authStore.isAuthenticated) {
         await loadPlaylists();
         isLoading.value = false;
+        syncStatusStore.endSync(true);
         return;
       }
       
@@ -84,10 +88,12 @@ export const usePlaylistsStore = defineStore('playlists', () => {
       conflicts.value = syncResult.conflicts;
       
       await loadPlaylists();
+      syncStatusStore.endSync(true);
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Failed to sync with server';
       console.error('Failed to sync with server:', e);
       await loadPlaylists();
+      syncStatusStore.endSync(false, error.value);
     } finally {
       isLoading.value = false;
     }
@@ -98,6 +104,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
    * If authenticated, also creates on server.
    */
   async function addPlaylist(input: CreatePlaylistInput): Promise<number | undefined> {
+    const syncStatusStore = useSyncStatusStore();
     error.value = null;
     
     // Check limits
@@ -116,6 +123,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
       const authStore = useAuthStore();
       
       if (authStore.isAuthenticated) {
+        syncStatusStore.startSync();
         const serverPlaylist = await syncService.createPlaylistOnAPI(input);
         await db.playlists.put({
           ...serverPlaylist,
@@ -123,6 +131,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
           updatedAt: new Date(serverPlaylist.updatedAt),
         });
         await loadPlaylists();
+        syncStatusStore.endSync(true);
         return serverPlaylist.id;
       } else {
         const now = new Date();
@@ -135,10 +144,12 @@ export const usePlaylistsStore = defineStore('playlists', () => {
         return id;
       }
     } catch (e) {
+      const syncStatusStore = useSyncStatusStore();
       if (!error.value) {
         error.value = e instanceof Error ? e.message : 'Failed to add playlist';
       }
       console.error('Failed to add playlist:', e);
+      syncStatusStore.endSync(false, error.value);
       throw e;
     }
   }
@@ -147,6 +158,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
    * Update an existing playlist with optimistic update and patch queueing.
    */
   async function updatePlaylist(id: number, updates: Partial<CreatePlaylistInput>): Promise<void> {
+    const syncStatusStore = useSyncStatusStore();
     error.value = null;
     
     if (updates.songIds && updates.songIds.length > LIMITS.MAX_SONGS_PER_PLAYLIST) {
@@ -171,6 +183,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
       if (authStore.isAuthenticated) {
         // Send update to server immediately
         try {
+          syncStatusStore.startSync();
           const result = await syncService.sendPlaylistPatch(id, updates, now);
           
           if (result.success && result.data) {
@@ -181,9 +194,11 @@ export const usePlaylistsStore = defineStore('playlists', () => {
               updatedAt: new Date(result.data.updatedAt),
             });
             await loadPlaylists();
+            syncStatusStore.endSync(true);
           } else if (result.conflict) {
             // Handle conflict
             conflicts.value = [{ patch: { entity: 'playlist', entityId: id, patch: updates, updatedAt: now }, serverVersion: result.conflict.serverVersion }];
+            syncStatusStore.endSync(false, 'Sync conflict detected');
           }
         } catch (syncError) {
           // Queue patch for later if sync fails
@@ -194,6 +209,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
             patch: updates,
             updatedAt: now,
           });
+          syncStatusStore.endSync(false, 'Queued for later sync');
         }
       } else {
         // Not authenticated, just keep local changes
