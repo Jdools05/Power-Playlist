@@ -1,9 +1,8 @@
 /**
  * Pinia store for managing playlists.
  * 
- * This store handles CRUD operations for playlists and syncs
- * with Dexie.js for offline persistence. Playlists contain
- * ordered references to songs.
+ * This store handles CRUD operations for playlists with optimistic updates
+ * and timestamp-based sync. All mutations queue patches for sync with the API.
  */
 
 import { defineStore } from 'pinia';
@@ -12,12 +11,14 @@ import { db } from '../db';
 import type { Playlist, CreatePlaylistInput, Song } from '../types';
 import { useSongsStore } from './songsStore';
 import { LIMITS, LIMIT_MESSAGES } from '../constants';
+import * as syncService from '../services/syncService';
 
 export const usePlaylistsStore = defineStore('playlists', () => {
   // Reactive state
   const playlists = ref<Playlist[]>([]);
   const isLoading = ref(false);
   const error = ref<string | null>(null);
+  const conflicts = ref<Array<{ patch: any; serverVersion: Playlist }>>([]);
 
   /**
    * Load all playlists from the database into the store.
@@ -36,7 +37,65 @@ export const usePlaylistsStore = defineStore('playlists', () => {
   }
 
   /**
+   * Sync playlists with the API server.
+   * Fetches server data, applies local patches, and attempts to sync queued changes.
+   */
+  async function syncWithServer(): Promise<void> {
+    isLoading.value = true;
+    error.value = null;
+    try {
+      const { useAuthStore } = await import('./authStore');
+      const authStore = useAuthStore();
+      
+      if (!authStore.isAuthenticated) {
+        await loadPlaylists();
+        isLoading.value = false;
+        return;
+      }
+      
+      const localPlaylists = await db.playlists.toArray();
+      const serverPlaylists = await syncService.fetchPlaylistsFromAPI();
+      
+      const serverIds = new Set(serverPlaylists.map(p => p.id));
+      const localOnlyPlaylists = localPlaylists.filter(p => p.id && !serverIds.has(p.id));
+      
+      for (const localPlaylist of localOnlyPlaylists) {
+        try {
+          const { id, ...playlistData } = localPlaylist;
+          const serverPlaylist = await syncService.createPlaylistOnAPI(playlistData);
+          await db.playlists.delete(id!);
+          await db.playlists.put({
+            ...serverPlaylist,
+            createdAt: new Date(serverPlaylist.createdAt),
+            updatedAt: new Date(serverPlaylist.updatedAt),
+          });
+        } catch (e) {
+          console.error('Failed to create playlist on server:', e);
+        }
+      }
+      
+      const updatedServerPlaylists = await syncService.fetchPlaylistsFromAPI();
+      const mergedPlaylists = await syncService.applyLocalPatches(updatedServerPlaylists);
+      
+      await db.playlists.clear();
+      await db.playlists.bulkPut(mergedPlaylists);
+      
+      const syncResult = await syncService.syncPatches();
+      conflicts.value = syncResult.conflicts;
+      
+      await loadPlaylists();
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : 'Failed to sync with server';
+      console.error('Failed to sync with server:', e);
+      await loadPlaylists();
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /**
    * Add a new playlist to the database and store.
+   * If authenticated, also creates on server.
    */
   async function addPlaylist(input: CreatePlaylistInput): Promise<number | undefined> {
     error.value = null;
@@ -53,14 +112,28 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     }
     
     try {
-      const now = new Date();
-      const id = await db.playlists.add({
-        ...input,
-        createdAt: now,
-        updatedAt: now,
-      });
-      await loadPlaylists();
-      return id;
+      const { useAuthStore } = await import('./authStore');
+      const authStore = useAuthStore();
+      
+      if (authStore.isAuthenticated) {
+        const serverPlaylist = await syncService.createPlaylistOnAPI(input);
+        await db.playlists.put({
+          ...serverPlaylist,
+          createdAt: new Date(serverPlaylist.createdAt),
+          updatedAt: new Date(serverPlaylist.updatedAt),
+        });
+        await loadPlaylists();
+        return serverPlaylist.id;
+      } else {
+        const now = new Date();
+        const id = await db.playlists.add({
+          ...input,
+          createdAt: now,
+          updatedAt: now,
+        });
+        await loadPlaylists();
+        return id;
+      }
     } catch (e) {
       if (!error.value) {
         error.value = e instanceof Error ? e.message : 'Failed to add playlist';
@@ -71,23 +144,61 @@ export const usePlaylistsStore = defineStore('playlists', () => {
   }
 
   /**
-   * Update an existing playlist.
+   * Update an existing playlist with optimistic update and patch queueing.
    */
   async function updatePlaylist(id: number, updates: Partial<CreatePlaylistInput>): Promise<void> {
     error.value = null;
     
-    // Check song limit if updating songIds
     if (updates.songIds && updates.songIds.length > LIMITS.MAX_SONGS_PER_PLAYLIST) {
       error.value = LIMIT_MESSAGES.PLAYLIST_SONGS;
       throw new Error(error.value);
     }
     
     try {
+      const now = new Date();
+      
+      // Optimistic update locally
       await db.playlists.update(id, {
         ...updates,
-        updatedAt: new Date(),
+        updatedAt: now,
       });
       await loadPlaylists();
+      
+      // Check if authenticated
+      const { useAuthStore } = await import('./authStore');
+      const authStore = useAuthStore();
+      
+      if (authStore.isAuthenticated) {
+        // Send update to server immediately
+        try {
+          const result = await syncService.sendPlaylistPatch(id, updates, now);
+          
+          if (result.success && result.data) {
+            // Update with server response
+            await db.playlists.put({
+              ...result.data,
+              createdAt: new Date(result.data.createdAt),
+              updatedAt: new Date(result.data.updatedAt),
+            });
+            await loadPlaylists();
+          } else if (result.conflict) {
+            // Handle conflict
+            conflicts.value = [{ patch: { entity: 'playlist', entityId: id, patch: updates, updatedAt: now }, serverVersion: result.conflict.serverVersion }];
+          }
+        } catch (syncError) {
+          // Queue patch for later if sync fails
+          console.warn('Failed to sync immediately, queueing patch:', syncError);
+          await syncService.queuePatch({
+            entity: 'playlist',
+            entityId: id,
+            patch: updates,
+            updatedAt: now,
+          });
+        }
+      } else {
+        // Not authenticated, just keep local changes
+        console.log('Not authenticated, changes saved locally only');
+      }
     } catch (e) {
       if (!error.value) {
         error.value = e instanceof Error ? e.message : 'Failed to update playlist';
@@ -104,11 +215,30 @@ export const usePlaylistsStore = defineStore('playlists', () => {
   async function deletePlaylist(id: number): Promise<void> {
     error.value = null;
     try {
+      // Check if authenticated
+      const { useAuthStore } = await import('./authStore');
+      const authStore = useAuthStore();
+      
+      if (authStore.isAuthenticated) {
+        // Delete from server first
+        try {
+          await syncService.deletePlaylistOnAPI(id);
+        } catch (syncError) {
+          console.error('Failed to delete from server:', syncError);
+          error.value = 'Failed to delete from server';
+          throw syncError;
+        }
+      }
+      
+      // Delete locally
       await db.playlists.delete(id);
       await loadPlaylists();
     } catch (e) {
-      error.value = e instanceof Error ? e.message : 'Failed to delete playlist';
+      if (!error.value) {
+        error.value = e instanceof Error ? e.message : 'Failed to delete playlist';
+      }
       console.error('Failed to delete playlist:', e);
+      throw e;
     }
   }
 
@@ -197,6 +327,42 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   }
 
+  /**
+   * Resolve a sync conflict by keeping the local version.
+   */
+  async function resolveConflictKeepLocal(conflictIndex: number): Promise<void> {
+    const conflict = conflicts.value[conflictIndex];
+    if (!conflict) return;
+    
+    const patches = await syncService.getQueuedPatches('playlist', conflict.patch.entityId);
+    if (patches.length > 0) {
+      await syncService.resolveConflictKeepLocal(
+        patches[0].id!,
+        conflict.patch.entityId,
+        conflict.patch.patch
+      );
+      
+      const syncResult = await syncService.syncPatches();
+      conflicts.value = syncResult.conflicts;
+      await loadPlaylists();
+    }
+  }
+
+  /**
+   * Resolve a sync conflict by accepting the server version.
+   */
+  async function resolveConflictUseServer(conflictIndex: number): Promise<void> {
+    const conflict = conflicts.value[conflictIndex];
+    if (!conflict) return;
+    
+    const patches = await syncService.getQueuedPatches('playlist', conflict.patch.entityId);
+    if (patches.length > 0) {
+      await syncService.resolveConflictUseServer(patches[0].id!, conflict.serverVersion);
+      conflicts.value.splice(conflictIndex, 1);
+      await loadPlaylists();
+    }
+  }
+
   async function clear() {
     await db.playlists.clear();
     playlists.value = [];
@@ -212,14 +378,18 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     playlists,
     isLoading,
     error,
+    conflicts,
     // Actions
     loadPlaylists,
+    syncWithServer,
     addPlaylist,
     updatePlaylist,
     deletePlaylist,
     addSongToPlaylist,
     removeSongFromPlaylist,
     reorderPlaylistSongs,
+    resolveConflictKeepLocal,
+    resolveConflictUseServer,
     clear,
     bulkAdd,
     // Getters

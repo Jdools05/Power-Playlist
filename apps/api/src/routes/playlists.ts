@@ -1,5 +1,5 @@
 import { FastifyInstance } from 'fastify';
-import type { CreatePlaylistInput } from '@power-playlist/shared';
+import type { CreatePlaylistInput, UpdatePlaylistInput } from '@power-playlist/shared';
 import { prisma } from '../db';
 import { toSharedPlaylist } from '../adapters';
 
@@ -44,5 +44,78 @@ export function registerPlaylistRoutes(fastify: FastifyInstance) {
         include: { songs: true }
     });
     return toSharedPlaylist(newPlaylist);
+  });
+
+  fastify.patch<{ Body: UpdatePlaylistInput }>('/api/v1/playlists/:id', async (req, reply) => {
+    if (!req.session.user) {
+      return reply.status(401).send({ message: 'Unauthorized' });
+    }
+
+    const playlistId = parseInt(req.body.id.toString());
+    const { patch, updatedAt: clientUpdatedAt } = req.body;
+
+    const currentPlaylist = await prisma.playlist.findFirst({
+      where: { id: playlistId, userId: req.session.user.id },
+      include: { songs: true }
+    });
+
+    if (!currentPlaylist) {
+      return reply.status(404).send({ message: 'Playlist not found' });
+    }
+
+    const clientTime = new Date(clientUpdatedAt);
+    const serverTime = currentPlaylist.updatedAt;
+
+    if (clientTime <= serverTime) {
+      return reply.status(409).send({
+        success: false,
+        conflict: {
+          serverVersion: toSharedPlaylist(currentPlaylist),
+          clientVersion: {
+            ...toSharedPlaylist(currentPlaylist),
+            ...patch,
+            updatedAt: clientTime
+          }
+        }
+      });
+    }
+
+    const { songIds, ...otherUpdates } = patch;
+    const updatedPlaylist = await prisma.playlist.update({
+      where: { id: playlistId },
+      data: {
+        ...otherUpdates,
+        updatedAt: new Date(),
+        ...(songIds !== undefined && {
+          songs: {
+            set: songIds.map(id => ({ id }))
+          }
+        })
+      },
+      include: { songs: true }
+    });
+
+    return reply.status(200).send({
+      success: true,
+      data: toSharedPlaylist(updatedPlaylist)
+    });
+  });
+
+  fastify.delete<{ Params: { id: string } }>('/api/v1/playlists/:id', async (req, reply) => {
+    if (!req.session.user) {
+      return reply.status(401).send({ message: 'Unauthorized' });
+    }
+
+    const playlistId = parseInt(req.params.id);
+    const playlist = await prisma.playlist.findFirst({
+      where: { id: playlistId, userId: req.session.user.id }
+    });
+
+    if (!playlist) {
+      return reply.status(404).send({ message: 'Playlist not found' });
+    }
+
+    await prisma.playlist.delete({ where: { id: playlistId } });
+    return reply.status(200).send({ success: true });
   });
 }

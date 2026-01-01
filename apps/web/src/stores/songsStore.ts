@@ -10,6 +10,7 @@ import { ref } from 'vue';
 import { db } from '../db';
 import type { Song, Choreography, CreateSongInput, CreateChoreographyInput } from 'shared';
 import { LIMITS, LIMIT_MESSAGES } from '../constants';
+import { API_BASE_URL } from '../config';
 
 export const useSongsStore = defineStore('songs', () => {
   // Reactive state
@@ -65,6 +66,9 @@ export const useSongsStore = defineStore('songs', () => {
     }
     
     try {
+      const { useAuthStore } = await import('./authStore');
+      const authStore = useAuthStore();
+      
       const now = new Date();
       const id = await db.songs.add({
         ...input,
@@ -73,6 +77,12 @@ export const useSongsStore = defineStore('songs', () => {
         updatedAt: now,
       });
       await loadSongs();
+      
+      // Sync to server if authenticated
+      if (authStore.isAuthenticated) {
+        syncToServer().catch(err => console.error('Failed to sync song to server:', err));
+      }
+      
       return id;
     } catch (e) {
       if (!error.value) {
@@ -94,6 +104,13 @@ export const useSongsStore = defineStore('songs', () => {
         updatedAt: new Date(),
       });
       await loadSongs();
+      
+      // Sync to server if authenticated
+      const { useAuthStore } = await import('./authStore');
+      const authStore = useAuthStore();
+      if (authStore.isAuthenticated) {
+        syncToServer().catch(err => console.error('Failed to sync song update to server:', err));
+      }
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Failed to update song';
       console.error('Failed to update song:', e);
@@ -114,9 +131,65 @@ export const useSongsStore = defineStore('songs', () => {
         await db.songs.delete(id);
       });
       await loadAll();
+      
+      // Sync to server if authenticated
+      const { useAuthStore } = await import('./authStore');
+      const authStore = useAuthStore();
+      if (authStore.isAuthenticated) {
+        syncToServer().catch(err => console.error('Failed to sync song deletion to server:', err));
+      }
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Failed to delete song';
       console.error('Failed to delete song:', e);
+    }
+  }
+
+  /**
+   * Sync songs to server using bulk sync endpoint.
+   */
+  async function syncToServer(): Promise<void> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/sync`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          songs: songs.value,
+          playlists: [],
+          classes: [],
+          tags: [],
+          choreographies: choreographies.value,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Sync failed: ${response.statusText}`);
+      }
+
+      // Fetch updated data from server
+      const fetchResponse = await fetch(`${API_BASE_URL}/api/v1/data`, {
+        credentials: 'include',
+      });
+
+      if (fetchResponse.ok) {
+        const data = await fetchResponse.json();
+        await db.songs.clear();
+        await db.choreographies.clear();
+        
+        if (data.songs.length > 0) {
+          await db.songs.bulkPut(data.songs);
+        }
+        if (data.choreographies.length > 0) {
+          await db.choreographies.bulkPut(data.choreographies);
+        }
+        
+        await loadAll();
+      }
+    } catch (e) {
+      console.error('Failed to sync songs to server:', e);
+      throw e;
     }
   }
 
@@ -222,10 +295,16 @@ export const useSongsStore = defineStore('songs', () => {
   }
 
   async function bulkAdd(data: { songs: Song[], choreographies: Choreography[] }) {
-    await Promise.all([
-        db.songs.bulkAdd(data.songs),
-        db.choreographies.bulkAdd(data.choreographies)
-    ]);
+    await db.songs.clear();
+    await db.choreographies.clear();
+    
+    if (data.songs.length > 0) {
+      await db.songs.bulkPut(data.songs);
+    }
+    if (data.choreographies.length > 0) {
+      await db.choreographies.bulkPut(data.choreographies);
+    }
+    
     await loadAll();
   }
 

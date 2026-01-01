@@ -109,7 +109,10 @@ export const useClassesStore = defineStore('classes', () => {
   }
 
   async function bulkAdd(data: ExerciseClass[]) {
-    await db.exerciseClasses.bulkAdd(data);
+    await db.exerciseClasses.clear();
+    if (data.length > 0) {
+      await db.exerciseClasses.bulkPut(data);
+    }
     await loadClasses();
   }
 

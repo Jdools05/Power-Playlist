@@ -31,8 +31,8 @@ export const useAuthStore = defineStore('auth', () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Credentials': 'include',
         },
+        credentials: 'include',
         body: JSON.stringify(payload),
       });
     } catch (e) {
@@ -54,14 +54,79 @@ export const useAuthStore = defineStore('auth', () => {
         // Clear local data
         await songsStore.clear();
         await playlistsStore.clear();
-        await classesStore.clear();
-        await tagsStore.clear();
 
         // Bulk add new data
         await songsStore.bulkAdd({ songs: data.songs, choreographies: data.choreographies });
         await playlistsStore.bulkAdd(data.playlists);
         await classesStore.bulkAdd(data.classes);
         await tagsStore.bulkAdd(data.tags);
+        
+        // Create defaults if server has no data
+        let needsResync = false;
+        
+        if (data.classes.length === 0) {
+          const now = new Date();
+          await classesStore.clear();
+          const db = (await import('../db')).db;
+          await db.exerciseClasses.bulkAdd([
+            { name: 'Dance2Fit', description: 'Dance fitness routines', createdAt: now, updatedAt: now, userId: user.value!.id },
+            { name: 'PiYo', description: 'Pilates and Yoga fusion', createdAt: now, updatedAt: now, userId: user.value!.id },
+          ]);
+          await classesStore.loadClasses();
+          needsResync = true;
+        }
+        
+        if (data.tags.length === 0) {
+          const now = new Date();
+          await tagsStore.clear();
+          const db = (await import('../db')).db;
+          await db.tags.bulkAdd([
+            { name: 'Warmup', color: '#3498db', createdAt: now, updatedAt: now, userId: user.value!.id },
+            { name: 'Cooldown', color: '#9b59b6', createdAt: now, updatedAt: now, userId: user.value!.id },
+            { name: 'Arms', color: '#e74c3c', createdAt: now, updatedAt: now, userId: user.value!.id },
+            { name: 'Legs', color: '#f39c12', createdAt: now, updatedAt: now, userId: user.value!.id },
+          ]);
+          await tagsStore.loadTags();
+          needsResync = true;
+        }
+        
+        // If we created defaults, sync them back to the server
+        if (needsResync) {
+          const resyncPayload = {
+            songs: songsStore.songs,
+            playlists: [],
+            classes: classesStore.classes,
+            tags: tagsStore.tags,
+            choreographies: songsStore.choreographies,
+          };
+          
+          try {
+            await fetch(`${API_BASE_URL}/api/v1/sync`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              credentials: 'include',
+              body: JSON.stringify(resyncPayload),
+            });
+            
+            // Fetch again to get server IDs for the defaults
+            const finalResponse = await fetch(`${API_BASE_URL}/api/v1/data`, {
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              credentials: 'include',
+            });
+            
+            if (finalResponse.ok) {
+              const finalData = await finalResponse.json();
+              await classesStore.bulkAdd(finalData.classes);
+              await tagsStore.bulkAdd(finalData.tags);
+            }
+          } catch (e) {
+            console.error('Failed to sync defaults back to server', e);
+          }
+        }
       }
     } catch (e) {
       console.error('Failed to fetch data from server', e);

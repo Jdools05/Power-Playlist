@@ -65,18 +65,31 @@ export function registerSyncRoutes(fastify: FastifyInstance) {
                 // Upsert songs
                 for (const song of songs) {
                     const { classIds, tagIds, ...songData } = song;
+                    
+                    const existingClassIds = classIds.length > 0 
+                        ? (await tx.exerciseClass.findMany({ 
+                            where: { id: { in: classIds }, userId } 
+                        })).map(c => c.id)
+                        : [];
+                    
+                    const existingTagIds = tagIds.length > 0
+                        ? (await tx.tag.findMany({ 
+                            where: { id: { in: tagIds }, userId } 
+                        })).map(t => t.id)
+                        : [];
+                    
                     await tx.song.upsert({
                         where: { id: song.id || -1 },
                         update: { 
                             ...songData,
-                            classes: { set: classIds.map(id => ({ id })) },
-                            tags: { set: tagIds.map(id => ({ id })) }
+                            classes: { set: existingClassIds.map(id => ({ id })) },
+                            tags: { set: existingTagIds.map(id => ({ id })) }
                         },
                         create: {
                             ...songData,
                             userId,
-                            classes: { connect: classIds.map(id => ({ id })) },
-                            tags: { connect: tagIds.map(id => ({ id })) }
+                            classes: existingClassIds.length > 0 ? { connect: existingClassIds.map(id => ({ id })) } : undefined,
+                            tags: existingTagIds.length > 0 ? { connect: existingTagIds.map(id => ({ id })) } : undefined
                         }
                     });
                 }
@@ -84,16 +97,23 @@ export function registerSyncRoutes(fastify: FastifyInstance) {
                 // Upsert playlists
                 for (const playlist of playlists) {
                     const { songIds, ...playlistData } = playlist;
+                    
+                    const existingSongIds = songIds.length > 0
+                        ? (await tx.song.findMany({ 
+                            where: { id: { in: songIds }, userId } 
+                        })).map(s => s.id)
+                        : [];
+                    
                     await tx.playlist.upsert({
                         where: { id: playlist.id || -1 },
                         update: { 
                             ...playlistData,
-                            songs: { set: songIds.map(id => ({ id })) }
+                            songs: { set: existingSongIds.map(id => ({ id })) }
                         },
                         create: {
                             ...playlistData,
                             userId,
-                            songs: { connect: songIds.map(id => ({ id })) }
+                            songs: existingSongIds.length > 0 ? { connect: existingSongIds.map(id => ({ id })) } : undefined
                         }
                     });
                 }

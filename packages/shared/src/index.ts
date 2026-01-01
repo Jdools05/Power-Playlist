@@ -130,3 +130,34 @@ export interface Setting {
   key: string;
   value: any;
 }
+
+/**
+ * Represents a queued local edit that hasn't been synced to the server yet.
+ */
+export interface SyncPatch<T = any> {
+  entity: 'playlist';
+  entityId: number;
+  patch: Partial<T>;
+  updatedAt: Date;
+}
+
+/**
+ * Response from the API when updating an entity.
+ */
+export interface UpdateResponse<T> {
+  success: boolean;
+  data?: T;
+  conflict?: {
+    serverVersion: T;
+    clientVersion: T;
+  };
+}
+
+/**
+ * Input for updating a playlist with timestamp-based conflict detection.
+ */
+export interface UpdatePlaylistInput {
+  id: number;
+  patch: Partial<Omit<Playlist, 'id' | 'createdAt' | 'updatedAt' | 'userId'>>;
+  updatedAt: Date;
+}
