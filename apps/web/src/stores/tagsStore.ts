@@ -10,6 +10,8 @@ import { ref } from 'vue';
 import { db } from '../db';
 import type { Tag, CreateTagInput } from '../types';
 import { LIMITS, LIMIT_MESSAGES } from '../constants';
+import { useSyncStatusStore } from './syncStatusStore';
+import { API_BASE_URL } from '../config';
 
 export const useTagsStore = defineStore('tags', () => {
   const tags = ref<Tag[]>([]);
@@ -36,6 +38,7 @@ export const useTagsStore = defineStore('tags', () => {
    * Add a new tag.
    */
   async function addTag(input: CreateTagInput): Promise<number | undefined> {
+    const syncStatusStore = useSyncStatusStore();
     error.value = null;
     
     // Check limit
@@ -52,6 +55,20 @@ export const useTagsStore = defineStore('tags', () => {
         updatedAt: now,
       });
       await loadTags();
+      
+      // Sync to server if authenticated
+      const { useAuthStore } = await import('./authStore');
+      const authStore = useAuthStore();
+      if (authStore.isAuthenticated) {
+        syncStatusStore.startSync();
+        syncToServer()
+          .then(() => syncStatusStore.endSync(true))
+          .catch(err => {
+            console.error('Failed to sync tag to server:', err);
+            syncStatusStore.endSync(false, 'Failed to sync tag');
+          });
+      }
+      
       return id;
     } catch (e) {
       if (!error.value) {
@@ -66,6 +83,7 @@ export const useTagsStore = defineStore('tags', () => {
    * Update an existing tag.
    */
   async function updateTag(id: number, updates: Partial<CreateTagInput>): Promise<void> {
+    const syncStatusStore = useSyncStatusStore();
     error.value = null;
     try {
       await db.tags.update(id, {
@@ -73,6 +91,19 @@ export const useTagsStore = defineStore('tags', () => {
         updatedAt: new Date(),
       });
       await loadTags();
+      
+      // Sync to server if authenticated
+      const { useAuthStore } = await import('./authStore');
+      const authStore = useAuthStore();
+      if (authStore.isAuthenticated) {
+        syncStatusStore.startSync();
+        syncToServer()
+          .then(() => syncStatusStore.endSync(true))
+          .catch(err => {
+            console.error('Failed to sync tag update to server:', err);
+            syncStatusStore.endSync(false, 'Failed to sync tag update');
+          });
+      }
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Failed to update tag';
       console.error('Failed to update tag:', e);
@@ -83,13 +114,80 @@ export const useTagsStore = defineStore('tags', () => {
    * Delete a tag.
    */
   async function deleteTag(id: number): Promise<void> {
+    const syncStatusStore = useSyncStatusStore();
     error.value = null;
     try {
       await db.tags.delete(id);
       await loadTags();
+      
+      // Sync to server if authenticated
+      const { useAuthStore } = await import('./authStore');
+      const authStore = useAuthStore();
+      if (authStore.isAuthenticated) {
+        syncStatusStore.startSync();
+        syncToServer()
+          .then(() => syncStatusStore.endSync(true))
+          .catch(err => {
+            console.error('Failed to sync tag deletion to server:', err);
+            syncStatusStore.endSync(false, 'Failed to sync tag deletion');
+          });
+      }
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Failed to delete tag';
       console.error('Failed to delete tag:', e);
+    }
+  }
+
+  /**
+   * Sync tags to server.
+   */
+  async function syncToServer(): Promise<void> {
+    const { useClassesStore } = await import('./classesStore');
+    const { useSongsStore } = await import('./songsStore');
+    const { usePlaylistsStore } = await import('./playlistsStore');
+    
+    const classesStore = useClassesStore();
+    const songsStore = useSongsStore();
+    const playlistsStore = usePlaylistsStore();
+    
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/sync`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          songs: songsStore.songs,
+          playlists: playlistsStore.playlists,
+          classes: classesStore.classes,
+          tags: tags.value,
+          choreographies: songsStore.choreographies,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Sync failed: ${response.statusText}`);
+      }
+
+      // Fetch updated data from server
+      const fetchResponse = await fetch(`${API_BASE_URL}/api/v1/data`, {
+        credentials: 'include',
+      });
+
+      if (fetchResponse.ok) {
+        const data = await fetchResponse.json();
+        await db.tags.clear();
+        
+        if (data.tags.length > 0) {
+          await db.tags.bulkPut(data.tags);
+        }
+        
+        await loadTags();
+      }
+    } catch (e) {
+      console.error('Failed to sync tags to server:', e);
+      throw e;
     }
   }
 

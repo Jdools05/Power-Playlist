@@ -6,12 +6,16 @@ import { useSongsStore } from './songsStore';
 import { usePlaylistsStore } from './playlistsStore';
 import { useClassesStore } from './classesStore';
 import { useTagsStore } from './tagsStore';
+import { useSyncStatusStore } from './syncStatusStore';
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null);
   const isAuthenticated = ref(false);
 
   async function syncAndFetchData() {
+    const syncStatusStore = useSyncStatusStore();
+    syncStatusStore.startSync();
+    
     const songsStore = useSongsStore();
     const playlistsStore = usePlaylistsStore();
     const classesStore = useClassesStore();
@@ -37,6 +41,8 @@ export const useAuthStore = defineStore('auth', () => {
       });
     } catch (e) {
       console.error('Failed to sync data with server', e);
+      syncStatusStore.endSync(false, 'Failed to sync data with server');
+      return;
     }
 
     // Fetch latest data from the server
@@ -128,8 +134,10 @@ export const useAuthStore = defineStore('auth', () => {
           }
         }
       }
+      syncStatusStore.endSync(true);
     } catch (e) {
       console.error('Failed to fetch data from server', e);
+      syncStatusStore.endSync(false, 'Failed to fetch data from server');
     }
   }
 
@@ -168,15 +176,6 @@ export const useAuthStore = defineStore('auth', () => {
       if (response.ok) {
         user.value = null;
         isAuthenticated.value = false;
-        // Also clear local data on logout
-        const songsStore = useSongsStore();
-        const playlistsStore = usePlaylistsStore();
-        const classesStore = useClassesStore();
-        const tagsStore = useTagsStore();
-        await songsStore.clear();
-        await playlistsStore.clear();
-        await classesStore.clear();
-        await tagsStore.clear();
         // Redirect to home page after successful logout
         window.location.href = '/';
       } else {

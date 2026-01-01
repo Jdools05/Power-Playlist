@@ -11,6 +11,7 @@ import { db } from '../db';
 import type { Song, Choreography, CreateSongInput, CreateChoreographyInput } from 'shared';
 import { LIMITS, LIMIT_MESSAGES } from '../constants';
 import { API_BASE_URL } from '../config';
+import { useSyncStatusStore } from './syncStatusStore';
 
 export const useSongsStore = defineStore('songs', () => {
   // Reactive state
@@ -57,6 +58,7 @@ export const useSongsStore = defineStore('songs', () => {
    * Add a new song to the database and store.
    */
   async function addSong(input: CreateSongInput): Promise<number | undefined> {
+    const syncStatusStore = useSyncStatusStore();
     error.value = null;
     
     // Check limit
@@ -80,7 +82,13 @@ export const useSongsStore = defineStore('songs', () => {
       
       // Sync to server if authenticated
       if (authStore.isAuthenticated) {
-        syncToServer().catch(err => console.error('Failed to sync song to server:', err));
+        syncStatusStore.startSync();
+        syncToServer()
+          .then(() => syncStatusStore.endSync(true))
+          .catch(err => {
+            console.error('Failed to sync song to server:', err);
+            syncStatusStore.endSync(false, 'Failed to sync song');
+          });
       }
       
       return id;
@@ -97,6 +105,7 @@ export const useSongsStore = defineStore('songs', () => {
    * Update an existing song.
    */
   async function updateSong(id: number, updates: Partial<CreateSongInput>): Promise<void> {
+    const syncStatusStore = useSyncStatusStore();
     error.value = null;
     try {
       await db.songs.update(id, {
@@ -109,7 +118,13 @@ export const useSongsStore = defineStore('songs', () => {
       const { useAuthStore } = await import('./authStore');
       const authStore = useAuthStore();
       if (authStore.isAuthenticated) {
-        syncToServer().catch(err => console.error('Failed to sync song update to server:', err));
+        syncStatusStore.startSync();
+        syncToServer()
+          .then(() => syncStatusStore.endSync(true))
+          .catch(err => {
+            console.error('Failed to sync song update to server:', err);
+            syncStatusStore.endSync(false, 'Failed to sync song update');
+          });
       }
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Failed to update song';
@@ -121,6 +136,7 @@ export const useSongsStore = defineStore('songs', () => {
    * Delete a song and all its associated choreographies.
    */
   async function deleteSong(id: number): Promise<void> {
+    const syncStatusStore = useSyncStatusStore();
     error.value = null;
     try {
       // Use a transaction to ensure atomic deletion
@@ -136,7 +152,13 @@ export const useSongsStore = defineStore('songs', () => {
       const { useAuthStore } = await import('./authStore');
       const authStore = useAuthStore();
       if (authStore.isAuthenticated) {
-        syncToServer().catch(err => console.error('Failed to sync song deletion to server:', err));
+        syncStatusStore.startSync();
+        syncToServer()
+          .then(() => syncStatusStore.endSync(true))
+          .catch(err => {
+            console.error('Failed to sync song deletion to server:', err);
+            syncStatusStore.endSync(false, 'Failed to sync deletion');
+          });
       }
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Failed to delete song';
