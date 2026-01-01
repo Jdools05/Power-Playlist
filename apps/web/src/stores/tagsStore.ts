@@ -106,7 +106,10 @@ export const useTagsStore = defineStore('tags', () => {
   }
 
   async function bulkAdd(data: Tag[]) {
-    await db.tags.bulkAdd(data);
+    await db.tags.clear();
+    if (data.length > 0) {
+      await db.tags.bulkPut(data);
+    }
     await loadTags();
   }
 

@@ -25,9 +25,13 @@ async function logout() {
 async function handleSync() {
   console.log('Syncing data to the backend...');
   try {
+    if (authStore.isAuthenticated) {
+      await playlistsStore.syncWithServer();
+    }
+    
     const payload = {
       songs: songsStore.songs,
-      playlists: playlistsStore.playlists,
+      playlists: [],
       classes: classesStore.classes,
       tags: tagsStore.tags,
       choreographies: songsStore.choreographies,
@@ -38,6 +42,7 @@ async function handleSync() {
       headers: {
         'Content-Type': 'application/json',
       },
+      credentials: 'include',
       body: JSON.stringify(payload),
     });
 
@@ -47,10 +52,25 @@ async function handleSync() {
 
     const result = await response.json();
     console.log('Sync successful:', result);
+    
+    const fetchResponse = await fetch(`${API_BASE_URL}/api/v1/data`, {
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+    });
+
+    if (fetchResponse.ok) {
+      const data = await fetchResponse.json();
+      await songsStore.bulkAdd({ songs: data.songs, choreographies: data.choreographies });
+      await classesStore.bulkAdd(data.classes);
+      await tagsStore.bulkAdd(data.tags);
+    }
+    
     notificationsStore.showNotification('Data synced successfully!', 'success');
   } catch (error) {
     console.error('Failed to sync data:', error);
-    notificationsStore.showNotification('Failed to sync data. See console for details.', 'error');
+    notificationsStore.showNotification('Failed to sync data. Please check your connection and authentication.', 'error');
   }
 }
 </script>
@@ -71,7 +91,8 @@ async function handleSync() {
     <div class="setting-section">
       <h3>Data Sync</h3>
       <div v-if="authStore.isAuthenticated">
-        <p>Sync your local data with the cloud.</p>
+        <p>Playlists sync automatically on app load with timestamp-based conflict resolution.</p>
+        <p>Use this button to manually sync songs, tags, classes, and choreographies.</p>
         <button @click="handleSync" class="btn btn-success">Sync Now</button>
       </div>
       <div v-else>

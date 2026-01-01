@@ -9,7 +9,7 @@
  */
 
 import Dexie, { type Table } from 'dexie';
-import type { Playlist, Song, Choreography, ExerciseClass, Tag, Setting } from '../types';
+import type { Playlist, Song, Choreography, ExerciseClass, Tag, Setting, SyncPatch } from '../types';
 
 /**
  * PowerPlaylistDB extends Dexie to provide typed table access.
@@ -23,6 +23,7 @@ export class PowerPlaylistDB extends Dexie {
   exerciseClasses!: Table<ExerciseClass, number>;
   tags!: Table<Tag, number>;
   settings!: Table<Setting, string>;
+  syncPatches!: Table<SyncPatch & { id?: number }, number>;
 
   constructor() {
     super('PowerPlaylistDB');
@@ -76,6 +77,13 @@ export class PowerPlaylistDB extends Dexie {
     this.version(3).stores({
       settings: '&key'
     });
+
+    /**
+     * Database schema version 4 - Added syncPatches table for offline sync.
+     */
+    this.version(4).stores({
+      syncPatches: '++id, entity, entityId, updatedAt'
+    });
   }
 }
 
@@ -104,6 +112,8 @@ export async function initializeDatabase(): Promise<void> {
     await db.tags.bulkAdd([
       { name: 'Warmup', color: '#3498db', createdAt: now, updatedAt: now },
       { name: 'Cooldown', color: '#9b59b6', createdAt: now, updatedAt: now },
+      { name: 'Arms', color: '#e74c3c', createdAt: now, updatedAt: now },
+      { name: 'Legs', color: '#f39c12', createdAt: now, updatedAt: now },
     ]);
   }
 }

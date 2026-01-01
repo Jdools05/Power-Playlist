@@ -19,6 +19,7 @@ import TagManager from './components/TagManager.vue';
 import ExerciseClassManager from './components/ExerciseClassManager.vue';
 import Notification from './components/Notification.vue';
 import Settings from './components/Settings.vue';
+import ConflictResolutionModal from './components/ConflictResolutionModal.vue';
 import { API_BASE_URL } from './config';
 import type { Playlist, Song } from './types';
 
@@ -86,50 +87,22 @@ const activeSection = computed<MainSection>(() => {
  * Load all data from IndexedDB on mount.
  */
 onMounted(async () => {
+  await authStore.fetchUser();
+  
+  if (authStore.user) {
+    await playlistsStore.syncWithServer();
+  } else {
+    await playlistsStore.loadPlaylists();
+  }
+  
   await Promise.all([
-    playlistsStore.loadPlaylists(),
     songsStore.loadAll(),
     classesStore.loadClasses(),
     tagsStore.loadTags(),
-    authStore.fetchUser(),
   ]);
+  
   isInitialized.value = true;
 });
-
-/**
- * Gather all data from stores and send to the backend.
- */
-async function handleSync() {
-  console.log('Syncing data to the backend...');
-  try {
-    const payload = {
-      songs: songsStore.songs,
-      playlists: playlistsStore.playlists,
-      classes: classesStore.classes,
-      tags: tagsStore.tags,
-      choreographies: songsStore.choreographies,
-    };
-
-    const response = await fetch(`${API_BASE_URL}/api/v1/sync`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-
-    const result = await response.json();
-    console.log('Sync successful:', result);
-    notificationsStore.showNotification('Data synced successfully!', 'success');
-  } catch (error) {
-    console.error('Failed to sync data:', error);
-    notificationsStore.showNotification('Failed to sync data. See console for details.', 'error');
-  }
-}
 
 /**
  * Navigate to create playlist form.
@@ -262,6 +235,7 @@ function handleCancel() {
 <template>
   <div class="app">
     <Notification />
+    <ConflictResolutionModal />
     <CompactNav
       v-if="isInitialized"
       :current-section="activeSection"

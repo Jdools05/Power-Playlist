@@ -18,6 +18,9 @@ export type {
   CreateChoreographyInput,
   CreateExerciseClassInput,
   CreateTagInput,
-  Setting
+  Setting,
+  SyncPatch,
+  UpdateResponse,
+  UpdatePlaylistInput
 } from '@power-playlist/shared';
 
