@@ -1,8 +1,8 @@
 
 import { FastifyInstance } from 'fastify';
 import oauthPlugin from '@fastify/oauth2';
-import { prisma } from './db';
-import { toSharedUser } from './adapters';
+import { prisma } from './db.js';
+import { toSharedUser } from './adapters.js';
 
 declare module 'fastify' {
   interface Session {

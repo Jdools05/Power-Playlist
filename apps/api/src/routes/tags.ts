@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import type { CreateTagInput } from '@power-playlist/shared';
-import { prisma } from '../db';
-import { toSharedTag } from '../adapters';
+import { prisma } from '../db.js';
+import { toSharedTag } from '../adapters.js';
 
 export function registerTagRoutes(fastify: FastifyInstance) {
   // CRUD endpoints for Tags

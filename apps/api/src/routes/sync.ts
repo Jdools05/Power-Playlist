@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify';
-import { prisma } from '../db';
-import { toSharedSong, toSharedPlaylist, toSharedClass, toSharedTag, toSharedChoreography } from '../adapters';
+import { prisma } from '../db.js';
+import { toSharedSong, toSharedPlaylist, toSharedClass, toSharedTag, toSharedChoreography } from '../adapters.js';
 import { Song, Playlist, ExerciseClass, Tag, Choreography } from '@power-playlist/shared';
 
 export function registerSyncRoutes(fastify: FastifyInstance) {

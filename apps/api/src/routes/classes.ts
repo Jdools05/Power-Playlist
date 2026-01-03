@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import type { CreateExerciseClassInput } from '@power-playlist/shared';
-import { prisma } from '../db';
-import { toSharedClass } from '../adapters';
+import { prisma } from '../db.js';
+import { toSharedClass } from '../adapters.js';
 
 export function registerClassRoutes(fastify: FastifyInstance) {
   // CRUD endpoints for Classes

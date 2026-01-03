@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import type { Choreography, CreateChoreographyInput } from '@power-playlist/shared';
-import { prisma } from '../db';
-import { toSharedChoreography } from '../adapters';
+import { prisma } from '../db.js';
+import { toSharedChoreography } from '../adapters.js';
 
 export function registerChoreographyRoutes(fastify: FastifyInstance) {
     // CRUD endpoints for Choreographies
