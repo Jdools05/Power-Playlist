@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import type { CreateSongInput } from '@power-playlist/shared';
-import { prisma } from '../db';
-import { toSharedSong } from '../adapters';
+import { prisma } from '../db.js';
+import { toSharedSong } from '../adapters.js';
 
 export function registerSongRoutes(fastify: FastifyInstance) {
   // CRUD endpoints for Songs

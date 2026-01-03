@@ -12,7 +12,7 @@ import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
 import session from '@fastify/session';
 
-import { registerAuthRoutes } from './auth';
+import { registerAuthRoutes } from './auth.js';
 
 const fastify = Fastify({
   logger: true
@@ -37,12 +37,12 @@ fastify.register(session, {
   }
 });
 
-import { registerSongRoutes } from './routes/songs';
-import { registerPlaylistRoutes } from './routes/playlists';
-import { registerClassRoutes } from './routes/classes';
-import { registerTagRoutes } from './routes/tags';
-import { registerChoreographyRoutes } from './routes/choreographies';
-import { registerSyncRoutes } from './routes/sync';
+import { registerSongRoutes } from './routes/songs.js';
+import { registerPlaylistRoutes } from './routes/playlists.js';
+import { registerClassRoutes } from './routes/classes.js';
+import { registerTagRoutes } from './routes/tags.js';
+import { registerChoreographyRoutes } from './routes/choreographies.js';
+import { registerSyncRoutes } from './routes/sync.js';
 
 // Register authentication routes
 registerAuthRoutes(fastify);
