@@ -36,10 +36,14 @@ const playlistSongs = computed(() => {
 
 // Draggable songs list
 const draggableSongs = ref<Song[]>([]);
+const isDragging = ref(false);
+
 watch(
   playlistSongs,
   newSongs => {
-    draggableSongs.value = [...newSongs];
+    if (!isDragging.value) {
+      draggableSongs.value = [...newSongs];
+    }
   },
   { immediate: true }
 );
@@ -48,10 +52,15 @@ watch(
  * Handle song reordering.
  */
 async function onDragEnd() {
+  isDragging.value = false;
   if (props.playlist.id) {
     const newSongIds = draggableSongs.value.map(s => s.id!);
     await playlistsStore.reorderPlaylistSongs(props.playlist.id, newSongIds);
   }
+}
+
+function onDragStart() {
+  isDragging.value = true;
 }
 
 /**
@@ -139,15 +148,6 @@ function capitalize(str: string | undefined) {
 const songsToAdd = ref<number[]>([]);
 
 /**
- * Add a song to the playlist.
- */
-async function addToPlaylist(songId: number) {
-  if (props.playlist.id) {
-    await playlistsStore.addSongToPlaylist(props.playlist.id, songId);
-  }
-}
-
-/**
  * Add selected songs to the playlist.
  */
 async function addSelectedToPlaylist() {
@@ -179,6 +179,12 @@ async function removeSelectedFromPlaylist() {
     selectedSongs.value = [];
   }
 }
+
+defineExpose({
+  selectedSongs,
+  draggableSongs,
+  onDragEnd,
+});
 </script>
 
 <template>
@@ -239,20 +245,23 @@ async function removeSelectedFromPlaylist() {
         class="song-list"
         item-key="id"
         handle=".handle"
+        @start="onDragStart"
         @end="onDragEnd"
       >
         <template #item="{ element: song, index }">
           <div
             class="song-item"
             :class="{ selected: selectedSongs.includes(song.id!) }"
+            @click="() => {
+              const idx = selectedSongs.indexOf(song.id!);
+              if (idx > -1) {
+                selectedSongs.splice(idx, 1);
+              } else {
+                selectedSongs.push(song.id!);
+              }
+            }"
           >
-            <div class="handle">⠿</div>
-            <input
-              type="checkbox"
-              :value="song.id"
-              v-model="selectedSongs"
-              class="song-checkbox"
-            />
+            <div class="handle" @click.stop>⠿</div>
             <span class="song-number">{{ index + 1 }}</span>
             <div class="song-info">
               <span class="song-name">{{ song.name }}</span>
@@ -286,7 +295,7 @@ async function removeSelectedFromPlaylist() {
             </div>
             <button
               class="btn-icon btn-remove"
-              @click="removeFromPlaylist(song.id!)"
+              @click.stop="removeFromPlaylist(song.id!)"
               title="Remove from playlist"
             >
               ✕
@@ -334,13 +343,15 @@ async function removeSelectedFromPlaylist() {
           :key="song.id"
           class="song-item"
           :class="{ selected: songsToAdd.includes(song.id!) }"
+          @click="() => {
+            const idx = songsToAdd.indexOf(song.id!);
+            if (idx > -1) {
+              songsToAdd.splice(idx, 1);
+            } else {
+              songsToAdd.push(song.id!);
+            }
+          }"
         >
-          <input
-              type="checkbox"
-              :value="song.id"
-              v-model="songsToAdd"
-              class="song-checkbox"
-            />
           <div class="song-info">
             <span class="song-name">{{ song.name }}</span>
             <div class="song-meta">
@@ -478,6 +489,7 @@ async function removeSelectedFromPlaylist() {
   border-radius: 6px;
   transition: background-color 0.2s;
   color: var(--color-text);
+  cursor: pointer;
 }
 
 .song-item:hover {
@@ -495,8 +507,8 @@ async function removeSelectedFromPlaylist() {
   color: var(--color-text-light);
 }
 
-.song-checkbox {
-  margin-right: 0.5rem;
+.handle:active {
+  cursor: grabbing;
 }
 
 .song-number {
@@ -511,6 +523,7 @@ async function removeSelectedFromPlaylist() {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  min-width: 0;
 }
 
 .song-name {
@@ -528,6 +541,14 @@ async function removeSelectedFromPlaylist() {
 
 .song-meta span {
   display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.song-meta .tags {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
 }
@@ -658,5 +679,10 @@ async function removeSelectedFromPlaylist() {
 
 .song-list.available .song-item:hover {
   border-color: var(--color-primary);
+}
+
+.song-list.available .song-info {
+  flex: 1;
+  min-width: 0;
 }
 </style>

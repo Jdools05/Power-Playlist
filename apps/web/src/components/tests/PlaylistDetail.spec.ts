@@ -1,10 +1,9 @@
 import { mount } from '@vue/test-utils';
-import { createPinia, Pinia } from 'pinia';
+import { createPinia, type Pinia } from 'pinia';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import PlaylistDetail from '../PlaylistDetail.vue';
 import { usePlaylistsStore } from '../../stores/playlistsStore';
 import { useSongsStore } from '../../stores/songsStore';
-import { useClassesStore } from '../../stores/classesStore';
 import type { Playlist } from '../../types';
 
 vi.mock('../../db');
@@ -58,11 +57,11 @@ describe('PlaylistDetail.vue', () => {
       global: { plugins: [pinia] },
     });
 
-    const checkbox = wrapper.find('.song-checkbox');
-    await checkbox.setValue(true);
+    const songItem = wrapper.find('.song-item');
+    await songItem.trigger('click');
     expect(wrapper.vm.selectedSongs).toContain(101);
 
-    await checkbox.setValue(false);
+    await songItem.trigger('click');
     expect(wrapper.vm.selectedSongs).not.toContain(101);
   });
 
@@ -86,8 +85,8 @@ describe('PlaylistDetail.vue', () => {
       global: { plugins: [pinia] },
     });
 
-    await wrapper.find('.song-checkbox[value="103"]').setValue(true);
-    await wrapper.find('.song-checkbox[value="102"]').setValue(true);
+    await wrapper.findAll('.song-item').filter(w => w.text().includes('Song 3'))[0].trigger('click');
+    await wrapper.findAll('.song-item').filter(w => w.text().includes('Song 2'))[0].trigger('click');
 
     const snapButton = wrapper.find('button.btn-primary');
     await snapButton.trigger('click');

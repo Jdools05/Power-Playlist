@@ -20,25 +20,29 @@ class MockDexie extends Dexie {
     this.classes = this.table('classes');
 
     // Override the table methods to use in-memory storage
+    // @ts-ignore
     this.playlists.add = async (item: any) => {
-      const id = this.playlists.toArray().length > 0 ? Math.max(...this.playlists.toArray().map(p => p.id)) + 1 : 1;
+      const id = (await this.playlists.toArray()).length > 0 ? Math.max(...(await this.playlists.toArray()).map(p => p.id)) + 1 : 1;
       (item as any).id = id;
       (this.playlists as any)._data.push(item);
       return id;
     };
+    // @ts-ignore
     this.playlists.update = async (id: number, changes: any) => {
-      const index = (this.playlists as any)._data.findIndex((item: any) => item.id === id);
+      const index = (await this.playlists.toArray()).findIndex((item: any) => item.id === id);
       if (index !== -1) {
         (this.playlists as any)._data[index] = { ...(this.playlists as any)._data[index], ...changes };
         return 1;
       }
       return 0;
     };
+    // @ts-ignore
     this.playlists.delete = async (id: number) => {
-      const initialLength = (this.playlists as any)._data.length;
-      (this.playlists as any)._data = (this.playlists as any)._data.filter((item: any) => item.id !== id);
+      const initialLength = (await this.playlists.toArray()).length;
+      (this.playlists as any)._data = (await this.playlists.toArray()).filter((item: any) => item.id !== id);
       return initialLength - (this.playlists as any)._data.length;
     };
+    // @ts-ignore
     this.playlists.toArray = async () => (this.playlists as any)._data;
 
     // Initialize _data for in-memory tables

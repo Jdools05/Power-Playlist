@@ -8,7 +8,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { usePlaylistsStore } from '../stores';
-import type { Playlist } from '../types';
 
 const playlistsStore = usePlaylistsStore();
 

@@ -216,9 +216,7 @@ export async function applyLocalPatches(serverPlaylists: Playlist[]): Promise<Pl
  * This resends the patch with a new timestamp.
  */
 export async function resolveConflictKeepLocal(
-  patchId: number,
-  entityId: number,
-  patch: Partial<Playlist>
+  patchId: number
 ): Promise<void> {
   await db.syncPatches.update(patchId, {
     updatedAt: new Date(),

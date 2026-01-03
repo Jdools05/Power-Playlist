@@ -351,11 +351,9 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     if (!conflict) return;
     
     const patches = await syncService.getQueuedPatches('playlist', conflict.patch.entityId);
-    if (patches.length > 0) {
+    if (patches.length > 0 && patches[0]) {
       await syncService.resolveConflictKeepLocal(
-        patches[0].id!,
-        conflict.patch.entityId,
-        conflict.patch.patch
+        patches[0].id!
       );
       
       const syncResult = await syncService.syncPatches();
@@ -372,7 +370,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     if (!conflict) return;
     
     const patches = await syncService.getQueuedPatches('playlist', conflict.patch.entityId);
-    if (patches.length > 0) {
+    if (patches.length > 0 && patches[0]) {
       await syncService.resolveConflictUseServer(patches[0].id!, conflict.serverVersion);
       conflicts.value.splice(conflictIndex, 1);
       await loadPlaylists();

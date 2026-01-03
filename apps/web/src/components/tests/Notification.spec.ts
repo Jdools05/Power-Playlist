@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { createPinia, Pinia } from 'pinia';
+import { createPinia, type Pinia } from 'pinia';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import Notification from '../Notification.vue';
 import { useNotificationsStore } from '../../stores/notificationsStore';
