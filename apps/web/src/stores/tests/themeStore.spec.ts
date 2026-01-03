@@ -17,7 +17,7 @@ vi.mock('../../db', () => ({
 // Mock matchMedia
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
-  value: vi.fn().mockImplementation(query => ({
+  value: vi.fn().mockImplementation((query: string) => ({
     matches: false,
     media: query,
     onchange: null,
@@ -36,7 +36,7 @@ describe('Theme Store', () => {
   });
 
   it('initializes with browser preference if no setting exists (light mode)', async () => {
-    (window.matchMedia as vi.Mock).mockImplementation(query => ({ matches: false }));
+    (window.matchMedia as vi.Mock).mockImplementation((query: string) => ({ matches: false }));
     (db.settings.get as vi.Mock).mockResolvedValue(undefined);
     
     const themeStore = useThemeStore();
@@ -47,7 +47,7 @@ describe('Theme Store', () => {
   });
 
   it('initializes with browser preference if no setting exists (dark mode)', async () => {
-    (window.matchMedia as vi.Mock).mockImplementation(query => ({ matches: true }));
+    (window.matchMedia as vi.Mock).mockImplementation((query: string) => ({ matches: true }));
     (db.settings.get as vi.Mock).mockResolvedValue(undefined);
 
     const themeStore = useThemeStore();

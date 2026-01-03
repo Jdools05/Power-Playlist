@@ -6,7 +6,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { useTagsStore, useClassesStore } from '../stores';
-import type { Song, Tag, ExerciseClass } from 'shared';
+import type { Song } from 'shared';
 import Modal from './Modal.vue';
 
 const props = defineProps<{
@@ -98,8 +98,8 @@ const filteredSongs = computed(() => {
       songsToFilter = songsToFilter.filter(song => song.durationSeconds >= minDuration.value);
     }
 
-    if (maxDuration.value) {
-      songsToFilter = songsToFilter.filter(song => song.durationSeconds <= maxDuration.value);
+    if (maxDuration.value !== null) {
+      songsToFilter = songsToFilter.filter(song => song.durationSeconds <= maxDuration.value!);
     }
   }
 
@@ -144,11 +144,6 @@ const advancedFilterCount = computed(() => {
   if (maxDuration.value) count++;
   return count;
 });
-
-function resetFilters() {
-  searchQuery.value = '';
-  resetAdvancedFilters();
-}
 
 function resetAdvancedFilters() {
   selectedTags.value = [];

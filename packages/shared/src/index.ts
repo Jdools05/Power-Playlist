@@ -14,7 +14,7 @@ export interface ExerciseClass {
   description?: string;
   createdAt: Date;
   updatedAt: Date;
-  userId: string;
+  userId?: string;
 }
 
 /**
@@ -30,7 +30,7 @@ export interface Choreography {
   notes?: string;
   createdAt: Date;
   updatedAt: Date;
-  userId: string;
+  userId?: string;
 }
 
 /**
@@ -43,7 +43,7 @@ export interface Tag {
   color?: string; // Optional hex color for visual distinction
   createdAt: Date;
   updatedAt: Date;
-  userId: string;
+  userId?: string;
 }
 
 export type WeightCategory = 'light' | 'normal' | 'heavy';
@@ -63,7 +63,7 @@ export interface Song {
   weightCategory?: WeightCategory;
   createdAt: Date;
   updatedAt: Date;
-  userId: string;
+  userId?: string;
 }
 
 /**
@@ -77,7 +77,7 @@ export interface Playlist {
   songIds: number[]; // Ordered list of song IDs in this playlist
   createdAt: Date;
   updatedAt: Date;
-  userId: string;
+  userId?: string;
 }
 
 /**

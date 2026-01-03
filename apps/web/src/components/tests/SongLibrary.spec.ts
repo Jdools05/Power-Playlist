@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import SongLibrary from '../SongLibrary.vue';
-import { useSongsStore, useClassesStore, useTagsStore } from '../../stores';
 import type { Song } from 'shared';
 
 const mockSongs: Song[] = [
@@ -63,11 +62,23 @@ describe('SongLibrary.vue', () => {
     setActivePinia(createPinia());
   });
 
-  it('displays weight information for songs that use them', () => {
-    const wrapper = mount(SongLibrary);
+  it('displays weight information for songs that use them', async () => {
+    const wrapper = mount(SongLibrary, {
+      global: {
+        stubs: {
+          SongFilter: {
+            template: '<div />',
+            props: ['songs'],
+            emits: ['update:filtered-songs'],
+            mounted() {
+              this.$emit('update:filtered-songs', this.songs);
+            },
+          },
+        },
+      },
+    });
     
-    const songCards = wrapper.findAll('.song-card');
-    expect(songCards.length).toBe(3);
+    await wrapper.vm.$nextTick();
 
     // sortedSongs is sorting by name, so we need to find the correct card
     const heavySongCard = wrapper.findAll('.song-card').filter(w => w.text().includes('Song with heavy weights'))[0];

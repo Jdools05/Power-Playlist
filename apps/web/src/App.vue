@@ -7,7 +7,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore, useAuthStore } from './stores';
-import { useNotificationsStore } from './stores/notificationsStore';
 import CompactNav from './components/CompactNav.vue';
 import PlaylistList from './components/PlaylistList.vue';
 import PlaylistForm from './components/PlaylistForm.vue';
@@ -21,7 +20,6 @@ import Notification from './components/Notification.vue';
 import Settings from './components/Settings.vue';
 import ConflictResolutionModal from './components/ConflictResolutionModal.vue';
 import SyncStatus from './components/SyncStatus.vue';
-import { API_BASE_URL } from './config';
 import type { Playlist, Song } from './types';
 
 // Store instances
@@ -29,7 +27,6 @@ const playlistsStore = usePlaylistsStore();
 const songsStore = useSongsStore();
 const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
-const notificationsStore = useNotificationsStore();
 const authStore = useAuthStore();
 
 // View state management
@@ -149,13 +146,6 @@ function showEditSong(song: Song) {
  */
 function showManageTags() {
   currentView.value = 'manage-tags';
-}
-
-/**
- * Navigate to settings page.
- */
-function showSettings() {
-  currentView.value = 'settings';
 }
 
 /**
@@ -358,6 +348,12 @@ function handleCancel() {
   max-width: 800px;
   margin: 0 auto;
   width: 100%;
+}
+
+@media (max-width: 768px) {
+  .app-main {
+    padding-bottom: 60px; /* Add space for collapsed snackbar toggle button */
+  }
 }
 
 .loading-screen {

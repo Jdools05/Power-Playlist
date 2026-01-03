@@ -5,6 +5,7 @@
   Shows minimal navigation with back button.
 -->
 <script setup lang="ts">
+import { ref } from 'vue';
 import { useSongsStore, usePlaylistsStore, useAuthStore } from '../stores';
 
 const emit = defineEmits<{
@@ -19,11 +20,25 @@ defineProps<{
   currentSection?: 'playlists' | 'songs' | 'tags' | 'classes' | 'settings';
   title?: string;
 }>();
+
+const isExpanded = ref(false);
+
+function toggleExpanded() {
+  isExpanded.value = !isExpanded.value;
+}
 </script>
 
 <template>
-  <header class="compact-nav">
-    <div class="nav-content">
+  <header class="compact-nav" :class="{ 'is-expanded': isExpanded }">
+    <button class="collapse-toggle" @click="toggleExpanded" aria-label="Toggle navigation">
+      <span class="toggle-text">
+        <span class="toggle-label">{{ title || '🎵 Power Playlist' }}</span>
+        <span class="toggle-nav-hint">• Navigation</span>
+      </span>
+      <span class="toggle-icon">{{ isExpanded ? '▼' : '▲' }}</span>
+    </button>
+    
+    <div class="nav-content" :class="{ 'is-collapsed': !isExpanded }">
       <div class="nav-left">
         <h2>{{ title || '🎵 Power Playlist' }}</h2>
       </div>
@@ -87,6 +102,11 @@ defineProps<{
   border-bottom: 2px solid var(--color-border);
   padding: 0.5rem 0;
   margin-bottom: 0.5rem;
+  position: relative;
+}
+
+.collapse-toggle {
+  display: none;
 }
 
 .nav-content {
@@ -193,52 +213,152 @@ defineProps<{
 }
 
 @media (max-width: 768px) {
+  .compact-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    top: auto;
+    margin-bottom: 0;
+    border-bottom: none;
+    border-top: 2px solid var(--color-border);
+    padding: 0;
+    background: var(--color-background);
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+    z-index: 1000;
+    transition: all 0.3s ease;
+  }
+
+  .collapse-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.6rem 1rem;
+    background: var(--color-background-soft);
+    border: none;
+    border-bottom: 1px solid var(--color-border);
+    cursor: pointer;
+    transition: background-color 0.2s;
+    gap: 1rem;
+  }
+
+  .collapse-toggle:hover {
+    background: var(--color-background-mute);
+  }
+
+  .toggle-text {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .toggle-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--color-heading);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .toggle-nav-hint {
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+    white-space: nowrap;
+  }
+
+  .toggle-icon {
+    font-size: 0.8rem;
+    color: var(--color-text);
+    flex-shrink: 0;
+  }
+
   .nav-content {
-    flex-wrap: wrap;
-    justify-content: center;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    max-height: 300px;
+    overflow-y: auto;
+    transition: max-height 0.3s ease, opacity 0.3s ease, padding 0.3s ease;
+  }
+
+  .nav-content.is-collapsed {
+    max-height: 0;
+    opacity: 0;
+    padding: 0 1rem;
+    overflow: hidden;
   }
 
   .nav-left {
-    flex-basis: 100%;
-    text-align: center;
-  }
-
-  .nav-center {
-    order: 3; /* Move nav to the bottom when wrapped */
-    flex-basis: 100%;
-    margin-top: 1rem;
-  }
-
-  .nav-right {
-    flex-basis: 100%;
+    display: flex;
     justify-content: center;
-    margin-top: 1rem;
-    gap: 0.5rem;
+    width: 100%;
   }
 
   .nav-left h2 {
-    font-size: 1.1rem;
+    font-size: 1rem;
+    margin: 0;
+  }
+
+  .nav-center {
+    position: static;
+    transform: none;
+    display: flex;
+    justify-content: space-around;
+    gap: 0.25rem;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .nav-center::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav-right {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
   }
 
   .nav-link {
-    padding: 0.5rem 0.75rem;
-    font-size: 0.85rem;
+    flex-direction: column;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.7rem;
+    gap: 0.2rem;
+    min-width: fit-content;
+    white-space: nowrap;
+  }
+
+  .nav-label {
+    font-size: 0.65rem;
+  }
+
+  .badge {
+    font-size: 0.6rem;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 0.3rem;
+  }
+
+  .user-info {
+    font-size: 0.75rem;
   }
 
   .user-info span {
-    display: none; /* Hide user name on smaller screens */
-  }
-}
-
-@media (max-width: 480px) {
-  .nav-center {
-    flex-direction: column;
-    align-items: stretch;
+    display: none;
   }
 
-  .nav-link {
-    width: 100%;
-    justify-content: center;
+  .avatar {
+    width: 20px;
+    height: 20px;
   }
 }
 </style>
