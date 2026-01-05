@@ -15,7 +15,8 @@ import session from '@fastify/session';
 import { registerAuthRoutes } from './auth.js';
 
 const fastify = Fastify({
-  logger: true
+  logger: true,
+  trustProxy: true
 });
 
 const allowedOrigins = [
