@@ -84,12 +84,11 @@ fastify.get('/api/info', async (request, reply) => {
 
 const start = async () => {
   try {
-    let port = parseInt(process.env.PORT || '3000', 10);
+    const port = parseInt(process.env.PORT || '3000', 10);
     let host = process.env.HOST || '0.0.0.0';
 
     if (process.env.VITE_API_BASE_URL) {
       const apiUrl = new URL(process.env.VITE_API_BASE_URL);
-      port = parseInt(apiUrl.port, 10);
       host = apiUrl.hostname;
     }
 
