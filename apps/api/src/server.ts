@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
+dotenv.config();
 
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
@@ -18,9 +18,14 @@ const fastify = Fastify({
   logger: true
 });
 
+const allowedOrigins = [
+  process.env.VITE_API_BASE_URL,
+  process.env.VITE_FRONTEND_BASE_URL
+].filter(Boolean) as string[];
+
 // Register CORS
 fastify.register(cors, {
-  origin: ['http://dev-ubuntu.taile4e2f7.ts.net:5173', 'http://dev-ubuntu.taile4e2f7.ts.net:4173'], // Allow only the frontend origin
+  origin: allowedOrigins,
   credentials: true, // Allow cookies to be sent
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
 });
