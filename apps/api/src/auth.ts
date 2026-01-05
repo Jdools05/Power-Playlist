@@ -28,6 +28,16 @@ export function registerAuthRoutes(fastify: FastifyInstance) {
   // The user should create a .env file in the apps/api directory and add the following:
   // GOOGLE_CLIENT_ID=your_google_client_id
   // GOOGLE_CLIENT_SECRET=your_google_client_secret
+  const port = process.env.PORT || '3000';
+  let apiBaseUrl = process.env.VITE_API_BASE_URL || 'http://localhost';
+  if (apiBaseUrl.endsWith('/')) {
+      apiBaseUrl = apiBaseUrl.slice(0, -1);
+  }
+  // check if the url has a port
+  if (!apiBaseUrl.split('//')[1].includes(':')) {
+      apiBaseUrl = `${apiBaseUrl}:${port}`;
+  }
+
   fastify.register(oauthPlugin, {
     name: 'googleOAuth2',
     scope: ['profile', 'email'],
@@ -39,7 +49,7 @@ export function registerAuthRoutes(fastify: FastifyInstance) {
       auth: oauthPlugin.GOOGLE_CONFIGURATION
     },
     startRedirectPath: '/auth/google',
-    callbackUri: `${process.env.VITE_API_BASE_URL || 'http://localhost:3000'}/auth/google/callback`,
+    callbackUri: `${apiBaseUrl}/auth/google/callback`,
   });
 
 
