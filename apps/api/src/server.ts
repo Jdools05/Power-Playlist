@@ -19,6 +19,16 @@ const fastify = Fastify({
   trustProxy: true
 });
 
+fastify.addHook('onRequest', async (request, reply) => {
+  console.log('--- Incoming Request ---');
+  console.log('Method:', request.method);
+  console.log('URL:', request.url);
+  console.log('Hostname:', request.hostname);
+  console.log('Protocol:', request.protocol);
+  console.log('Headers:', request.headers);
+  console.log('------------------------');
+});
+
 const allowedOrigins = [
   process.env.VITE_API_BASE_URL,
   process.env.VITE_FRONTEND_BASE_URL
@@ -36,7 +46,7 @@ fastify.register(cookie);
 fastify.register(session, {
   secret: 'a-very-long-and-random-secret-string-for-session', // CHANGE THIS in production
   cookie: {
-    secure: false, // Set to true in production (requires HTTPS)
+    secure: true, // Set to true in production (requires HTTPS)
     httpOnly: true,
     maxAge: 24 * 60 * 60 * 1000, // 24 hours
     sameSite: 'lax' // Explicitly set SameSite to Lax
