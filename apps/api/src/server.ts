@@ -20,7 +20,7 @@ const fastify = Fastify({
 
 // Register CORS
 fastify.register(cors, {
-  origin: 'http://dev-ubuntu.taile4e2f7.ts.net:5173', // Allow only the frontend origin
+  origin: ['http://dev-ubuntu.taile4e2f7.ts.net:5173', 'http://dev-ubuntu.taile4e2f7.ts.net:4173'], // Allow only the frontend origin
   credentials: true, // Allow cookies to be sent
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
 });
