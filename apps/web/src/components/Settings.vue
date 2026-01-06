@@ -15,7 +15,8 @@ const notificationsStore = useNotificationsStore();
 const { isDarkMode } = storeToRefs(themeStore); // Destructure isDarkMode reactively
 
 function login() {
-  window.location.href = `${API_BASE_URL}/auth/google`;
+  console.log('Settings.vue: API_BASE_URL before redirect:', API_BASE_URL);
+  // window.location.href = `${API_BASE_URL}/auth/google`; // Temporarily disabled for debugging
 }
 
 async function logout() {
