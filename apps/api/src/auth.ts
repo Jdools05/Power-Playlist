@@ -39,7 +39,7 @@ export function registerAuthRoutes(fastify: FastifyInstance) {
       auth: oauthPlugin.GOOGLE_CONFIGURATION
     },
     startRedirectPath: '/auth/google',
-    callbackUri: `${process.env.VITE_API_BASE_URL || 'http://localhost:3000'}/auth/google/callback`,
+    callbackUri: `${process.env.VITE_API_BASE_URL || 'http://localhost'}/auth/google/callback`,
   });
 
 
