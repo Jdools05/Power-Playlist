@@ -18,6 +18,10 @@ function login() {
   window.location.href = `${API_BASE_URL}/auth/google`;
 }
 
+onMounted(() => {
+      console.log('API_BASE_URL:', API_BASE_URL);
+    });
+
 async function logout() {
   await authStore.logout();
 }
