@@ -52,7 +52,7 @@ export async function removePatch(patchId: number): Promise<void> {
  * Fetch latest playlists from the API.
  */
 export async function fetchPlaylistsFromAPI(): Promise<Playlist[]> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/playlists`, {
+  const response = await fetch(`${API_BASE_URL}/playlists`, {
     credentials: 'include',
   });
 
@@ -67,7 +67,7 @@ export async function fetchPlaylistsFromAPI(): Promise<Playlist[]> {
  * Create a new playlist on the API.
  */
 export async function createPlaylistOnAPI(input: CreatePlaylistInput): Promise<Playlist> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/playlists`, {
+  const response = await fetch(`${API_BASE_URL}/playlists`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -87,7 +87,7 @@ export async function createPlaylistOnAPI(input: CreatePlaylistInput): Promise<P
  * Delete a playlist on the API.
  */
 export async function deletePlaylistOnAPI(playlistId: number): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/playlists/${playlistId}`, {
+  const response = await fetch(`${API_BASE_URL}/playlists/${playlistId}`, {
     method: 'DELETE',
     credentials: 'include',
   });
@@ -105,7 +105,7 @@ export async function sendPlaylistPatch(
   patch: Partial<Playlist>,
   updatedAt: Date
 ): Promise<UpdateResponse<Playlist>> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/playlists/${entityId}`, {
+  const response = await fetch(`${API_BASE_URL}/playlists/${entityId}`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',

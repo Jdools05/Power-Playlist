@@ -37,7 +37,7 @@ async function handleSync() {
       choreographies: songsStore.choreographies,
     };
 
-    const response = await fetch(`${API_BASE_URL}/api/v1/sync`, {
+    const response = await fetch(`${API_BASE_URL}/sync`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -53,7 +53,7 @@ async function handleSync() {
     const result = await response.json();
     console.log('Sync successful:', result);
     
-    const fetchResponse = await fetch(`${API_BASE_URL}/api/v1/data`, {
+    const fetchResponse = await fetch(`${API_BASE_URL}/data`, {
       headers: {
         'Content-Type': 'application/json',
       },

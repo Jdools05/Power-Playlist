@@ -31,7 +31,7 @@ export const useAuthStore = defineStore('auth', () => {
     };
 
     try {
-      await fetch(`${API_BASE_URL}/api/v1/sync`, {
+      await fetch(`${API_BASE_URL}/sync`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -47,7 +47,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     // Fetch latest data from the server
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/data`, {
+      const response = await fetch(`${API_BASE_URL}/data`, {
         headers: {
           'Content-Type': 'application/json',
         },
@@ -107,7 +107,7 @@ export const useAuthStore = defineStore('auth', () => {
           };
           
           try {
-            await fetch(`${API_BASE_URL}/api/v1/sync`, {
+            await fetch(`${API_BASE_URL}/sync`, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
@@ -117,7 +117,7 @@ export const useAuthStore = defineStore('auth', () => {
             });
             
             // Fetch again to get server IDs for the defaults
-            const finalResponse = await fetch(`${API_BASE_URL}/api/v1/data`, {
+            const finalResponse = await fetch(`${API_BASE_URL}/data`, {
               headers: {
                 'Content-Type': 'application/json',
               },
