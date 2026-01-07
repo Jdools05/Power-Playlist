@@ -3,9 +3,9 @@ import type { CreatePlaylistInput, UpdatePlaylistInput } from '@power-playlist/s
 import { prisma } from '../db.js';
 import { toSharedPlaylist } from '../adapters.js';
 
-export function registerPlaylistRoutes(fastify: FastifyInstance) {
+export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, done: () => void) {
   // CRUD endpoints for Playlists
-  fastify.get('/api/v1/playlists', async (request, reply) => {
+  fastify.get('/playlists', async (request, reply) => {
     if (!request.session.user) {
       return reply.status(401).send({ message: 'Unauthorized' });
     }
@@ -15,7 +15,7 @@ export function registerPlaylistRoutes(fastify: FastifyInstance) {
     });
     return playlists.map(toSharedPlaylist);
   });
-  fastify.get<{ Params: { id: string } }>('/api/v1/playlists/:id', async (req, reply) => {
+  fastify.get<{ Params: { id: string } }>('/playlists/:id', async (req, reply) => {
     if (!req.session.user) {
       return reply.status(401).send({ message: 'Unauthorized' });
     }
@@ -28,7 +28,7 @@ export function registerPlaylistRoutes(fastify: FastifyInstance) {
     }
     return toSharedPlaylist(playlist);
   });
-  fastify.post<{ Body: CreatePlaylistInput }>('/api/v1/playlists', async (req, reply) => {
+  fastify.post<{ Body: CreatePlaylistInput }>('/playlists', async (req, reply) => {
     if (!req.session.user) {
       return reply.status(401).send({ message: 'Unauthorized' });
     }
@@ -46,7 +46,7 @@ export function registerPlaylistRoutes(fastify: FastifyInstance) {
     return toSharedPlaylist(newPlaylist);
   });
 
-  fastify.patch<{ Body: UpdatePlaylistInput }>('/api/v1/playlists/:id', async (req, reply) => {
+  fastify.patch<{ Body: UpdatePlaylistInput }>('/playlists/:id', async (req, reply) => {
     if (!req.session.user) {
       return reply.status(401).send({ message: 'Unauthorized' });
     }
@@ -101,7 +101,7 @@ export function registerPlaylistRoutes(fastify: FastifyInstance) {
     });
   });
 
-  fastify.delete<{ Params: { id: string } }>('/api/v1/playlists/:id', async (req, reply) => {
+  fastify.delete<{ Params: { id: string } }>('/playlists/:id', async (req, reply) => {
     if (!req.session.user) {
       return reply.status(401).send({ message: 'Unauthorized' });
     }
@@ -118,4 +118,6 @@ export function registerPlaylistRoutes(fastify: FastifyInstance) {
     await prisma.playlist.delete({ where: { id: playlistId } });
     return reply.status(200).send({ success: true });
   });
+
+    done();
 }

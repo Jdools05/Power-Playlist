@@ -3,9 +3,9 @@ import type { CreateExerciseClassInput } from '@power-playlist/shared';
 import { prisma } from '../db.js';
 import { toSharedClass } from '../adapters.js';
 
-export function registerClassRoutes(fastify: FastifyInstance) {
+export function registerClassRoutes(fastify: FastifyInstance, options: any, done: () => void) {
   // CRUD endpoints for Classes
-  fastify.get('/api/v1/classes', async (request, reply) => {
+  fastify.get('/classes', async (request, reply) => {
     if (!request.session.user) {
       return reply.status(401).send({ message: 'Unauthorized' });
     }
@@ -14,7 +14,7 @@ export function registerClassRoutes(fastify: FastifyInstance) {
     });
     return classes.map(toSharedClass);
   });
-  fastify.get<{ Params: { id: string } }>('/api/v1/classes/:id', async (req, reply) => {
+  fastify.get<{ Params: { id: string } }>('/classes/:id', async (req, reply) => {
     if (!req.session.user) {
       return reply.status(401).send({ message: 'Unauthorized' });
     }
@@ -26,7 +26,7 @@ export function registerClassRoutes(fastify: FastifyInstance) {
     }
     return toSharedClass(classItem);
   });
-  fastify.post<{ Body: CreateExerciseClassInput }>('/api/v1/classes', async (req, reply) => {
+  fastify.post<{ Body: CreateExerciseClassInput }>('/classes', async (req, reply) => {
     if (!req.session.user) {
       return reply.status(401).send({ message: 'Unauthorized' });
     }
@@ -38,4 +38,6 @@ export function registerClassRoutes(fastify: FastifyInstance) {
     });
     return toSharedClass(newClass);
   });
+
+    done();
 }

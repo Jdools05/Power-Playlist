@@ -1,4 +1,3 @@
-
 import { FastifyInstance } from 'fastify';
 import oauthPlugin from '@fastify/oauth2';
 import { prisma } from './db.js';
@@ -20,7 +19,7 @@ interface GoogleUser {
 }
 
 
-export function registerAuthRoutes(fastify: FastifyInstance) {
+export function registerAuthRoutes(fastify: FastifyInstance, options: any, done: () => void) {
 
   // We are using Google OAuth2.
   // The user will need to generate their own client ID and secret.
@@ -39,7 +38,7 @@ export function registerAuthRoutes(fastify: FastifyInstance) {
       auth: oauthPlugin.GOOGLE_CONFIGURATION
     },
     startRedirectPath: '/auth/google',
-    callbackUri: `${process.env.VITE_API_BASE_URL || 'http://localhost'}/auth/google/callback`,
+    callbackUri: `${process.env.VITE_API_BASE_URL || 'http://localhost'}/api/auth/google/callback`,
   });
 
 
@@ -100,4 +99,6 @@ export function registerAuthRoutes(fastify: FastifyInstance) {
     }
     return reply.code(200).send({ message: 'No session to destroy' });
   });
+
+    done();
 }

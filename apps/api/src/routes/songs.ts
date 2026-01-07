@@ -3,9 +3,9 @@ import type { CreateSongInput } from '@power-playlist/shared';
 import { prisma } from '../db.js';
 import { toSharedSong } from '../adapters.js';
 
-export function registerSongRoutes(fastify: FastifyInstance) {
+export function registerSongRoutes(fastify: FastifyInstance, options: any, done: () => void) {
   // CRUD endpoints for Songs
-  fastify.get('/api/v1/songs', async (request, reply) => {
+  fastify.get('/songs', async (request, reply) => {
     if (!request.session.user) {
       return reply.status(401).send({ message: 'Unauthorized' });
     }
@@ -15,7 +15,7 @@ export function registerSongRoutes(fastify: FastifyInstance) {
     });
     return songs.map(toSharedSong);
   });
-  fastify.get<{ Params: { id: string } }>('/api/v1/songs/:id', async (req, reply) => {
+  fastify.get<{ Params: { id: string } }>('/songs/:id', async (req, reply) => {
     if (!req.session.user) {
       return reply.status(401).send({ message: 'Unauthorized' });
     }
@@ -28,7 +28,7 @@ export function registerSongRoutes(fastify: FastifyInstance) {
     }
     return toSharedSong(song);
   });
-  fastify.post<{ Body: CreateSongInput }>('/api/v1/songs', async (req, reply) => {
+  fastify.post<{ Body: CreateSongInput }>('/songs', async (req, reply) => {
     if (!req.session.user) {
       return reply.status(401).send({ message: 'Unauthorized' });
     }
@@ -48,4 +48,6 @@ export function registerSongRoutes(fastify: FastifyInstance) {
     });
     return toSharedSong(newSong);
   });
+
+    done();
 }
