@@ -37,13 +37,13 @@ export function registerAuthRoutes(fastify: FastifyInstance, options: any, done:
       },
       auth: oauthPlugin.GOOGLE_CONFIGURATION
     },
-    startRedirectPath: '/auth/google',
-    callbackUri: `${process.env.VITE_API_BASE_URL || 'http://localhost'}/api/auth/google/callback`,
+    startRedirectPath: '/api/auth/google',
+    callbackUri: `${process.env.VITE_API_BASE_URL || 'http://localhost'}/auth/google/callback`,
   });
 
 
 
-  fastify.get('/auth/google/callback', async function (request, reply) {
+  fastify.get('/api/auth/google/callback', async function (request, reply) {
     const { token } = await fastify.googleOAuth2.getAccessTokenFromAuthorizationCodeFlow(request);
     
     const googleUser = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
