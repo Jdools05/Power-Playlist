@@ -154,7 +154,7 @@ export const useClassesStore = defineStore('classes', () => {
     const playlistsStore = usePlaylistsStore();
     
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/sync`, {
+      const response = await fetch(`${API_BASE_URL}/sync`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -174,7 +174,7 @@ export const useClassesStore = defineStore('classes', () => {
       }
 
       // Fetch updated data from server
-      const fetchResponse = await fetch(`${API_BASE_URL}/api/v1/data`, {
+      const fetchResponse = await fetch(`${API_BASE_URL}/data`, {
         credentials: 'include',
       });
 
