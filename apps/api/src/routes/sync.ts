@@ -3,8 +3,8 @@ import { prisma } from '../db.js';
 import { toSharedSong, toSharedPlaylist, toSharedClass, toSharedTag, toSharedChoreography } from '../adapters.js';
 import { Song, Playlist, ExerciseClass, Tag, Choreography } from '@power-playlist/shared';
 
-export function registerSyncRoutes(fastify: FastifyInstance) {
-    fastify.get('/api/v1/data', async (request, reply) => {
+export function registerSyncRoutes(fastify: FastifyInstance, options: any, done: () => void) {
+    fastify.get('/data', async (request, reply) => {
         if (!request.session.user) {
             return reply.status(401).send({ message: 'Unauthorized' });
         }
@@ -28,7 +28,7 @@ export function registerSyncRoutes(fastify: FastifyInstance) {
         };
     });
 
-    fastify.post('/api/v1/sync', async (request, reply) => {
+    fastify.post('/sync', async (request, reply) => {
         if (!request.session.user) {
             return reply.status(401).send({ message: 'Unauthorized' });
         }
@@ -134,4 +134,6 @@ export function registerSyncRoutes(fastify: FastifyInstance) {
             return reply.status(500).send({ message: 'Sync failed' });
         }
     });
+
+    done();
 }

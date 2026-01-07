@@ -3,9 +3,9 @@ import type { Choreography, CreateChoreographyInput } from '@power-playlist/shar
 import { prisma } from '../db.js';
 import { toSharedChoreography } from '../adapters.js';
 
-export function registerChoreographyRoutes(fastify: FastifyInstance) {
+export function registerChoreographyRoutes(fastify: FastifyInstance, options: any, done: () => void) {
     // CRUD endpoints for Choreographies
-    fastify.get('/api/v1/choreographies', async (request, reply) => {
+    fastify.get('/choreographies', async (request, reply) => {
     if (!request.session.user) {
         return reply.status(401).send({ message: 'Unauthorized' });
     }
@@ -14,7 +14,7 @@ export function registerChoreographyRoutes(fastify: FastifyInstance) {
     });
     return choreographies.map(toSharedChoreography);
     });
-    fastify.get<{ Params: { id: string } }>('/api/v1/choreographies/:id', async (req, reply) => {
+    fastify.get<{ Params: { id: string } }>('/choreographies/:id', async (req, reply) => {
     if (!req.session.user) {
         return reply.status(401).send({ message: 'Unauthorized' });
     }
@@ -26,7 +26,7 @@ export function registerChoreographyRoutes(fastify: FastifyInstance) {
     }
     return toSharedChoreography(choreography);
     });
-    fastify.post<{ Body: CreateChoreographyInput }>('/api/v1/choreographies', async (req, reply) => {
+    fastify.post<{ Body: CreateChoreographyInput }>('/choreographies', async (req, reply) => {
     if (!req.session.user) {
         return reply.status(401).send({ message: 'Unauthorized' });
     }
@@ -38,4 +38,6 @@ export function registerChoreographyRoutes(fastify: FastifyInstance) {
     });
     return toSharedChoreography(newChoreography);
     });
+
+    done();
 }
