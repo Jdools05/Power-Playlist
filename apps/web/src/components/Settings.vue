@@ -4,6 +4,7 @@ import { useAuthStore } from '../stores/authStore';
 import { useThemeStore, useSongsStore, usePlaylistsStore, useClassesStore, useTagsStore, useNotificationsStore } from '../stores'; // Import from barrel file
 import { API_BASE_URL } from '../config';
 import { storeToRefs } from 'pinia'; // Import storeToRefs
+import { onMounted } from 'vue';
 
 const authStore = useAuthStore();
 const themeStore = useThemeStore();
