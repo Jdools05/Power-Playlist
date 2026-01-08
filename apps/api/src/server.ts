@@ -35,11 +35,11 @@ fastify.register(cors, {
 // Register cookie and session plugins
 fastify.register(cookie);
 fastify.register(session, {
-  secret: 'a-very-long-and-random-secret-string-for-session', // CHANGE THIS in production
+  secret: process.env.SESSION_SECRET || 'a-very-long-and-random-secret-string-for-session', // CHANGE THIS in production
   cookie: {
     secure: true, // Set to true in production (requires HTTPS)
     httpOnly: true,
-    maxAge: 24 * 60 * 60 * 1000, // 24 hours
+    maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
     sameSite: 'none' // Explicitly set SameSite to None for cross-site cookie
   }
 });
