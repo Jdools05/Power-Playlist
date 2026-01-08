@@ -59,6 +59,36 @@ This will install dependencies for all workspaces (apps and packages).
 
 ## 📦 Running the Applications
 
+## ⚙️ Environment Variables
+
+This project uses environment variables for configuration. Create a `.env` file in the **root directory** of the project (`/Power-Playlist/.env`) with the following variables:
+
+```
+DATABASE_URL="<your_database_connection_string>"
+GOOGLE_CLIENT_ID="<your_google_oauth_client_id>"
+GOOGLE_CLIENT_SECRET="<your_google_oauth_client_secret>"
+VITE_API_BASE_URL="<your_api_base_url_including_port_and_path_e.g._http://localhost:3000/api>"
+VITE_FRONTEND_BASE_URL="<your_frontend_base_url_including_port_e.g._http://localhost:5173>"
+SESSION_SECRET="<a_long_random_string_for_session_encryption>"
+VITE_IS_PRODUCTION=false
+```
+
+### Variable Explanations:
+
+*   **`DATABASE_URL`**: Connection string for your PostgreSQL database. (e.g., `postgresql://user:password@host:port/database`).
+*   **`GOOGLE_CLIENT_ID`**: Your Google OAuth 2.0 Client ID. Obtain this from the Google Cloud Console.
+*   **`GOOGLE_CLIENT_SECRET`**: Your Google OAuth 2.0 Client Secret. Obtain this from the Google Cloud Console.
+*   **`VITE_API_BASE_URL`**: The base URL for your backend API. This should include the protocol, hostname, port, and any base path (e.g., `http://localhost:3000/api`). This variable is used by both the frontend and backend.
+*   **`VITE_FRONTEND_BASE_URL`**: The base URL for your frontend application. This includes the protocol, hostname, and port (e.g., `http://localhost:5173`). The backend uses this for redirection after OAuth.
+*   **`SESSION_SECRET`**: A strong, random string used to encrypt session cookies. **Crucial for security in production.**
+*   **`VITE_IS_PRODUCTION`**: A boolean flag (`true` or `false`) to indicate the environment.
+    *   Set to `true` for production deployments. This enables secure cookie settings (HTTPS only) and other production-specific behaviors.
+    *   Set to `false` for development. This allows cookies to work over HTTP and adjusts other settings for development convenience.
+
+**Note:** For frontend (Vite) to access environment variables, they must be prefixed with `VITE_`. For the backend (Fastify), variables are directly accessible via `process.env`. The backend is configured to read the `.env` file from the project root.
+
+### 📦 Running the Applications
+
 ### Web App (Frontend)
 
 Start the development server for the frontend:
