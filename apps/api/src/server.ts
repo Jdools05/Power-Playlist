@@ -5,7 +5,9 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
+
+
 
 
 import Fastify from 'fastify';
@@ -37,10 +39,10 @@ fastify.register(cookie);
 fastify.register(session, {
   secret: process.env.SESSION_SECRET || 'a-very-long-and-random-secret-string-for-session', // CHANGE THIS in production
   cookie: {
-    secure: true, // Set to true in production (requires HTTPS)
+    secure: false,
     httpOnly: true,
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-    sameSite: 'none' // Explicitly set SameSite to None for cross-site cookie
+    sameSite: 'lax' // Changed from 'none' due to HTTP environment
   }
 });
 

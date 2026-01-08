@@ -3,7 +3,16 @@ const getBaseUrl = () => {
   if (configApiUrl) {
     return configApiUrl;
   }
-  return `${window.location.protocol}//${window.location.hostname}`;
+  
+  const protocol = window.location.protocol;
+  const hostname = window.location.hostname;
+  const port = window.location.port;
+  
+  if (port) {
+    return `${protocol}//${hostname}:${port}`;
+  }
+  
+  return `${protocol}//${hostname}`;
 };
 
 export const API_BASE_URL = getBaseUrl();
