@@ -9,6 +9,9 @@ export default defineConfig({
   plugins: [
     vue(),
     VitePWA({
+      workbox: {
+        navigateFallbackDenylist: [/^\/api\//]
+      },
       registerType: 'autoUpdate', // automatically update service worker
       includeAssets: ['favicon.svg', 'favicon.ico', 'robots.txt'], // optional assets
       manifest: {

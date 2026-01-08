@@ -7,12 +7,6 @@ const __dirname = path.dirname(__filename);
 
 dotenv.config();
 
-process.on('unhandledRejection', (reason, promise) => {
-  console.error('--- UNHANDLED REJECTION ---');
-  console.error('Unhandled Rejection at:', promise);
-  console.error('Reason:', reason);
-});
-
 
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
@@ -24,16 +18,6 @@ import { registerAuthRoutes } from './auth.js';
 const fastify = Fastify({
   logger: true,
   trustProxy: true
-});
-
-fastify.addHook('onRequest', async (request, reply) => {
-  console.log('--- Incoming Request ---');
-  console.log('Method:', request.method);
-  console.log('URL:', request.url);
-  console.log('Hostname:', request.hostname);
-  console.log('Protocol:', request.protocol);
-  console.log('Headers:', request.headers);
-  console.log('------------------------');
 });
 
 const allowedOrigins = [

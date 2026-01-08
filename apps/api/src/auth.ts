@@ -44,23 +44,15 @@ export function registerAuthRoutes(fastify: FastifyInstance, options: any, done:
 
 
   fastify.get('/auth/google/callback', async function (request, reply) {
-    console.log('--- OAuth Callback Initiated ---');
-    console.log('Request query:', request.query);
-
     try {
-      console.log('Attempting to get access token...');
       const { token } = await fastify.googleOAuth2.getAccessTokenFromAuthorizationCodeFlow(request);
-      console.log('Access token received:', token);
-
-      console.log('Fetching user info from Google...');
+      
       const googleUser = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
           headers: {
               'Authorization': `Bearer ${token.access_token}`
           }
       }).then(res => res.json()) as GoogleUser;
-      console.log('Google user info:', googleUser);
 
-      console.log('Upserting user in database...');
       const user = await prisma.user.upsert({
         where: { email: googleUser.email },
         update: {
@@ -74,17 +66,10 @@ export function registerAuthRoutes(fastify: FastifyInstance, options: any, done:
           avatarUrl: googleUser.picture,
         },
       });
-      console.log('Database user:', user);
-
-      console.log('Setting user in session...');
-      request.session.user = { id: user.id };
-      console.log('Session user set:', request.session.user);
-      console.log('Full session object:', request.session);
       
-      const redirectUrl = `${process.env.VITE_FRONTEND_BASE_URL || 'http://localhost:5173'}/settings`;
-      console.log(`--- Redirecting to ${redirectUrl} ---`);
+      request.session.user = { id: user.id };
 
-      // This will save the session and send the Set-Cookie header with the redirect
+      const redirectUrl = `${process.env.VITE_FRONTEND_BASE_URL || 'http://localhost:5173'}/`;
       return reply.redirect(redirectUrl);
     } catch (error) {
       console.error('--- ERROR IN OAUTH CALLBACK ---', error);
