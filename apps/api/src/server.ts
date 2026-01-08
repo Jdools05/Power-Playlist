@@ -7,6 +7,13 @@ const __dirname = path.dirname(__filename);
 
 dotenv.config();
 
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('--- UNHANDLED REJECTION ---');
+  console.error('Unhandled Rejection at:', promise);
+  console.error('Reason:', reason);
+});
+
+
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
