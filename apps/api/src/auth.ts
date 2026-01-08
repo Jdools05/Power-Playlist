@@ -109,8 +109,8 @@ export function registerAuthRoutes(fastify: FastifyInstance, options: any, done:
         reply.clearCookie('sessionId', {
           path: '/',
           httpOnly: true,
-          secure: false, // set to true in production
-          sameSite: 'lax'
+          secure: true, // set to true in production
+          sameSite: 'none'
         });
         return reply.code(200).send({ message: 'Logged out successfully' });
       } catch (err) {

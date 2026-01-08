@@ -49,7 +49,7 @@ fastify.register(session, {
     secure: true, // Set to true in production (requires HTTPS)
     httpOnly: true,
     maxAge: 24 * 60 * 60 * 1000, // 24 hours
-    sameSite: 'lax' // Explicitly set SameSite to Lax
+    sameSite: 'none' // Explicitly set SameSite to None for cross-site cookie
   }
 });
 
