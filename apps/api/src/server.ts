@@ -27,6 +27,8 @@ const allowedOrigins = [
   process.env.VITE_FRONTEND_BASE_URL
 ].filter(Boolean) as string[];
 
+const isProduction = process.env.VITE_IS_PRODUCTION === 'true';
+
 // Register CORS
 fastify.register(cors, {
   origin: allowedOrigins,
@@ -39,10 +41,10 @@ fastify.register(cookie);
 fastify.register(session, {
   secret: process.env.SESSION_SECRET || 'a-very-long-and-random-secret-string-for-session', // CHANGE THIS in production
   cookie: {
-    secure: false,
+    secure: isProduction,
     httpOnly: true,
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-    sameSite: 'lax' // Changed from 'none' due to HTTP environment
+    sameSite: isProduction ? 'none' : 'lax'
   }
 });
 
