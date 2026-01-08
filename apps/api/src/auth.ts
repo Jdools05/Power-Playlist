@@ -44,32 +44,52 @@ export function registerAuthRoutes(fastify: FastifyInstance, options: any, done:
 
 
   fastify.get('/auth/google/callback', async function (request, reply) {
-    const { token } = await fastify.googleOAuth2.getAccessTokenFromAuthorizationCodeFlow(request);
-    
-    const googleUser = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
-        headers: {
-            'Authorization': `Bearer ${token.access_token}`
-        }
-    }).then(res => res.json()) as GoogleUser;
+    console.log('--- OAuth Callback Initiated ---');
+    console.log('Request query:', request.query);
 
-    const user = await prisma.user.upsert({
-      where: { email: googleUser.email },
-      update: {
-        name: googleUser.name,
-        avatarUrl: googleUser.picture,
-      },
-      create: {
-        id: googleUser.id,
-        name: googleUser.name,
-        email: googleUser.email,
-        avatarUrl: googleUser.picture,
-      },
-    });
-    
-    request.session.user = { id: user.id };
+    try {
+      console.log('Attempting to get access token...');
+      const { token } = await fastify.googleOAuth2.getAccessTokenFromAuthorizationCodeFlow(request);
+      console.log('Access token received:', token);
 
-    // Redirect to the frontend settings page
-    return reply.redirect(`${process.env.VITE_FRONTEND_BASE_URL || 'http://localhost:5173'}/settings`);
+      console.log('Fetching user info from Google...');
+      const googleUser = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+          headers: {
+              'Authorization': `Bearer ${token.access_token}`
+          }
+      }).then(res => res.json()) as GoogleUser;
+      console.log('Google user info:', googleUser);
+
+      console.log('Upserting user in database...');
+      const user = await prisma.user.upsert({
+        where: { email: googleUser.email },
+        update: {
+          name: googleUser.name,
+          avatarUrl: googleUser.picture,
+        },
+        create: {
+          id: googleUser.id,
+          name: googleUser.name,
+          email: googleUser.email,
+          avatarUrl: googleUser.picture,
+        },
+      });
+      console.log('Database user:', user);
+
+      console.log('Setting user in session...');
+      request.session.user = { id: user.id };
+      console.log('Session user set:', request.session.user);
+      console.log('Full session object:', request.session);
+      
+      const redirectUrl = `${process.env.VITE_FRONTEND_BASE_URL || 'http://localhost:5173'}/settings`;
+      console.log(`--- Redirecting to ${redirectUrl} ---`);
+
+      // This will save the session and send the Set-Cookie header with the redirect
+      return reply.redirect(redirectUrl);
+    } catch (error) {
+      console.error('--- ERROR IN OAUTH CALLBACK ---', error);
+      reply.code(500).send({ error: 'Internal Server Error during authentication' });
+    }
   });
 
   fastify.get('/me', async (request, reply) => {
