@@ -6,7 +6,7 @@
  */
 
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { ref, toRaw } from 'vue';
 import { db } from '../db';
 import type { Playlist, CreatePlaylistInput, Song } from '../types';
 import { useSongsStore } from './songsStore';
@@ -197,7 +197,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
             syncStatusStore.endSync(true);
           } else if (result.conflict) {
             // Handle conflict
-            conflicts.value = [{ patch: { entity: 'playlist', entityId: id, patch: updates, updatedAt: now }, serverVersion: result.conflict.serverVersion }];
+            conflicts.value = [{ patch: { entity: 'playlist', entityId: id, patch: toRaw(updates), updatedAt: now }, serverVersion: result.conflict.serverVersion }];
             syncStatusStore.endSync(false, 'Sync conflict detected');
           }
         } catch (syncError) {
@@ -206,7 +206,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
           await syncService.queuePatch({
             entity: 'playlist',
             entityId: id,
-            patch: updates,
+            patch: toRaw(updates),
             updatedAt: now,
           });
           syncStatusStore.endSync(false, 'Queued for later sync');
@@ -371,7 +371,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     
     const patches = await syncService.getQueuedPatches('playlist', conflict.patch.entityId);
     if (patches.length > 0 && patches[0]) {
-      await syncService.resolveConflictUseServer(patches[0].id!, conflict.serverVersion);
+      await syncService.resolveConflictUseServer(patches[0].id!, toRaw(conflict.serverVersion));
       conflicts.value.splice(conflictIndex, 1);
       await loadPlaylists();
     }

@@ -28,7 +28,15 @@ export interface SyncResult {
  * Queue a local patch for syncing to the server.
  */
 export async function queuePatch(patch: SyncPatch<Playlist>): Promise<void> {
-  await db.syncPatches.add(patch);
+  const existingPatches = await getQueuedPatches(patch.entity, patch.entityId);
+
+  if (existingPatches.length > 0) {
+    // If a patch already exists, update it
+    await db.syncPatches.update(existingPatches[0].id!, patch);
+  } else {
+    // Otherwise, add a new patch
+    await db.syncPatches.add(patch);
+  }
 }
 
 /**
@@ -36,8 +44,9 @@ export async function queuePatch(patch: SyncPatch<Playlist>): Promise<void> {
  */
 export async function getQueuedPatches(entity: string, entityId: number): Promise<Array<SyncPatch<Playlist> & { id: number }>> {
   return db.syncPatches
-    .where('[entity+entityId]')
-    .equals([entity, entityId])
+    .where('entity')
+    .equals(entity)
+    .filter(patch => patch.entityId === entityId)
     .toArray() as Promise<Array<SyncPatch<Playlist> & { id: number }>>;
 }
 

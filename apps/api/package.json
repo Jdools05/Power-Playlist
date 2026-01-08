@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "DOTENV_CONFIG_PATH=../../.env node -r dotenv/config dist/server.js"
+    "start": "node dist/server.js"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",
