@@ -52,11 +52,11 @@ watch(
  * Handle song reordering.
  */
 async function onDragEnd() {
-  isDragging.value = false;
   if (props.playlist.id) {
     const newSongIds = draggableSongs.value.map(s => s.id!);
     await playlistsStore.reorderPlaylistSongs(props.playlist.id, newSongIds);
   }
+  isDragging.value = false;
 }
 
 function onDragStart() {
