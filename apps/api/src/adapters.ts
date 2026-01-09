@@ -23,12 +23,20 @@ export const toSharedUser = (user: PrismaUser): User => ({
 
 export const toSharedPlaylist = (
   playlist: PrismaPlaylist & { songs?: PrismaSong[] }
-): Playlist => ({
-  ...playlist,
-  description: playlist.description ?? undefined,
-  deletedAt: playlist.deletedAt ?? undefined,
-  songIds: playlist.songIds,
-});
+): Playlist => {
+  const activeSongIds = playlist.songs
+    ? playlist.songs.filter(s => !s.deletedAt).map(s => s.id)
+    : playlist.songIds.filter((id: number) => 
+        !playlist.songs || playlist.songs.every(s => s.id !== id || !s.deletedAt)
+      );
+  
+  return {
+    ...playlist,
+    description: playlist.description ?? undefined,
+    deletedAt: playlist.deletedAt ?? undefined,
+    songIds: activeSongIds,
+  };
+};
 
 export const toSharedSong = (
   song: PrismaSong & { classes: PrismaExerciseClass[]; tags: PrismaTag[] }

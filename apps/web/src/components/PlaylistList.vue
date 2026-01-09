@@ -38,7 +38,8 @@ async function handleDelete(playlist: Playlist) {
  * Get song count for a playlist.
  */
 function getSongCount(playlist: Playlist): number {
-  return playlist.songIds.length;
+  if (!playlist.id) return 0;
+  return playlistsStore.getPlaylistSongs(playlist.id).length;
 }
 
 /**

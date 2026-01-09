@@ -13,7 +13,14 @@ export function registerSyncRoutes(fastify: FastifyInstance, options: any, done:
 
         const [songs, playlists, classes, tags] = await Promise.all([
             prisma.song.findMany({ where: { userId, deletedAt: null }, include: { classes: true, tags: true } }),
-            prisma.playlist.findMany({ where: { userId, deletedAt: null } }),
+            prisma.playlist.findMany({ 
+                where: { userId, deletedAt: null },
+                include: {
+                    songs: {
+                        where: { deletedAt: null }
+                    }
+                }
+            }),
             prisma.exerciseClass.findMany({ where: { userId, deletedAt: null } }),
             prisma.tag.findMany({ where: { userId, deletedAt: null } })
         ]);
