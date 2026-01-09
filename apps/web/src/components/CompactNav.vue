@@ -130,7 +130,7 @@ function toggleExpanded() {
   display: flex;
   justify-content: center;
   gap: 0.5rem;
-  flex-wrap: wrap; /* Allow navigation items to wrap on smaller screens */
+  flex-wrap: nowrap;
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -212,7 +212,7 @@ function toggleExpanded() {
   color: var(--color-text);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1000px) {
   .compact-nav {
     position: fixed;
     bottom: 0;
@@ -280,7 +280,7 @@ function toggleExpanded() {
     flex-direction: column;
     gap: 0.5rem;
     padding: 0.5rem 1rem;
-    max-height: 300px;
+    max-height: 400px;
     overflow-y: auto;
     transition: max-height 0.3s ease, opacity 0.3s ease, padding 0.3s ease;
   }
@@ -306,59 +306,62 @@ function toggleExpanded() {
   .nav-center {
     position: static;
     transform: none;
-    display: flex;
-    justify-content: space-around;
-    gap: 0.25rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
     width: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
   }
 
-  .nav-center::-webkit-scrollbar {
-    display: none;
+  .nav-center .nav-link:nth-child(3),
+  .nav-center .nav-link:nth-child(4) {
+    grid-column: span 1;
   }
 
   .nav-right {
     display: flex;
-    justify-content: center;
+    justify-content: space-between;
     align-items: center;
     gap: 0.5rem;
     width: 100%;
   }
 
   .nav-link {
-    flex-direction: column;
-    padding: 0.4rem 0.5rem;
-    font-size: 0.7rem;
-    gap: 0.2rem;
-    min-width: fit-content;
+    flex-direction: row;
+    justify-content: center;
+    padding: 1rem;
+    font-size: 1rem;
+    gap: 0.5rem;
+    min-height: 48px;
     white-space: nowrap;
   }
 
+  .nav-right .nav-link {
+    flex: 0 0 auto;
+  }
+
   .nav-label {
-    font-size: 0.65rem;
+    font-size: 0.9rem;
   }
 
   .badge {
-    font-size: 0.6rem;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 0.3rem;
+    font-size: 0.75rem;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 0.4rem;
   }
 
   .user-info {
-    font-size: 0.75rem;
+    font-size: 0.85rem;
+    justify-content: center;
   }
 
   .user-info span {
-    display: none;
+    display: inline;
   }
 
   .avatar {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
   }
 }
 </style>
