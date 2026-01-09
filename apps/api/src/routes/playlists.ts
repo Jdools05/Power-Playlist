@@ -11,7 +11,6 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
     }
     const playlists = await prisma.playlist.findMany({
         where: { userId: request.session.user.id, deletedAt: null },
-        include: { songs: true }
     });
     return playlists.map(toSharedPlaylist);
   });
@@ -21,7 +20,6 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
     }
     const playlist = await prisma.playlist.findFirst({
         where: { id: +req.params.id, userId: req.session.user.id, deletedAt: null },
-        include: { songs: true }
     });
     if (!playlist) {
       return reply.status(404).send({ message: 'Playlist not found' });
@@ -36,12 +34,12 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
     const newPlaylist = await prisma.playlist.create({
         data: {
             ...rest,
+            songIds: songIds || [],
             userId: req.session.user.id,
             songs: {
-                connect: songIds.map(id => ({ id }))
+                connect: (songIds || []).map(id => ({ id }))
             }
         },
-        include: { songs: true }
     });
     return toSharedPlaylist(newPlaylist);
   });
@@ -56,7 +54,6 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
 
     const currentPlaylist = await prisma.playlist.findFirst({
       where: { id: playlistId, userId: req.session.user.id, deletedAt: null },
-      include: { songs: true }
     });
 
     if (!currentPlaylist) {
@@ -68,8 +65,8 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
 
     const isAdditiveSongChange = patch.songIds !== undefined && 
       Array.isArray(patch.songIds) &&
-      patch.songIds.length > currentPlaylist.songs.length &&
-      currentPlaylist.songs.every(s => patch.songIds!.includes(s.id));
+      patch.songIds.length > currentPlaylist.songIds.length &&
+      currentPlaylist.songIds.every(id => patch.songIds!.includes(id));
 
     if (clientTime < serverTime && !isAdditiveSongChange) {
       return reply.status(409).send({
@@ -92,12 +89,12 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
         ...otherUpdates,
         updatedAt: new Date(),
         ...(songIds !== undefined && {
+          songIds: songIds,
           songs: {
             set: songIds.map(id => ({ id }))
           }
         })
       },
-      include: { songs: true }
     });
 
     return reply.status(200).send({
