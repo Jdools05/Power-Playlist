@@ -101,7 +101,7 @@ const selectAll = computed({
 const availableSongs = computed(() => {
   const songIdsInPlaylist = new Set(playlistSongs.value.map(s => s.id));
   return songsStore.songs.filter(
-    song => song.id && !songIdsInPlaylist.has(song.id)
+    song => song.id && !songIdsInPlaylist.has(song.id) && !song.deletedAt
   );
 });
 
