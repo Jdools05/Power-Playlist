@@ -202,6 +202,9 @@ function handleSongSaved() {
   if (currentView.value === 'edit-song') {
     // After editing, return to song library
     currentView.value = 'song-library';
+  } else if (currentView.value === 'add-song') {
+    // After adding, return to song library
+    currentView.value = 'song-library';
   } else if (selectedPlaylist.value) {
     currentView.value = 'playlist-detail';
   } else {
