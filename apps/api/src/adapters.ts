@@ -22,12 +22,12 @@ export const toSharedUser = (user: PrismaUser): User => ({
 });
 
 export const toSharedPlaylist = (
-  playlist: PrismaPlaylist & { songs: PrismaSong[] }
+  playlist: PrismaPlaylist & { songs?: PrismaSong[] }
 ): Playlist => ({
   ...playlist,
   description: playlist.description ?? undefined,
   deletedAt: playlist.deletedAt ?? undefined,
-  songIds: playlist.songs.map((s) => s.id),
+  songIds: playlist.songIds,
 });
 
 export const toSharedSong = (

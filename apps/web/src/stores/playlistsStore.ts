@@ -187,13 +187,10 @@ export const usePlaylistsStore = defineStore('playlists', () => {
           const result = await syncService.sendPlaylistPatch(id, updates, now);
           
           if (result.success && result.data) {
-            // Update with server response
-            await db.playlists.put({
-              ...result.data,
+            await db.playlists.update(id, {
               createdAt: new Date(result.data.createdAt),
               updatedAt: new Date(result.data.updatedAt),
             });
-            await loadPlaylists();
             syncStatusStore.endSync(true);
           } else if (result.conflict) {
             const existingPatches = await syncService.getQueuedPatches('playlist', id);
