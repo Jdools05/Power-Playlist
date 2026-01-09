@@ -18,46 +18,38 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  playlists      Playlist[]
-  songs          Song[]
-  classes        ExerciseClass[]
-  tags           Tag[]
-  choreographies Choreography[]
+  playlists Playlist[]
+  songs     Song[]
+  classes   ExerciseClass[]
+  tags      Tag[]
 }
 
 model ExerciseClass {
-  id          Int      @id @default(autoincrement())
+  id          Int       @id @default(autoincrement())
   name        String
   description String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
   userId      String
-  user        User     @relation(fields: [userId], references: [id])
-  songs       Song[]   @relation("ClassesOnSongs")
-}
+  user        User      @relation(fields: [userId], references: [id])
+  songs       Song[]    @relation("ClassesOnSongs")
 
-model Choreography {
-  id          Int      @id @default(autoincrement())
-  songId      Int
-  song        Song     @relation(fields: [songId], references: [id])
-  name        String
-  usesWeights Boolean
-  notes       String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  userId      String
-  user        User     @relation(fields: [userId], references: [id])
+  @@index([deletedAt])
 }
 
 model Tag {
-  id        Int      @id @default(autoincrement())
+  id        Int       @id @default(autoincrement())
   name      String
   color     String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
   userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  songs     Song[]   @relation("TagsOnSongs")
+  user      User      @relation(fields: [userId], references: [id])
+  songs     Song[]    @relation("TagsOnSongs")
+
+  @@index([deletedAt])
 }
 
 enum WeightCategory {
@@ -67,29 +59,34 @@ enum WeightCategory {
 }
 
 model Song {
-  id              Int            @id @default(autoincrement())
+  id              Int             @id @default(autoincrement())
   name            String
   durationSeconds Int
   spotifyId       String?
   usesWeights     Boolean?
   weightCategory  WeightCategory?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  deletedAt       DateTime?
   userId          String
-  user            User           @relation(fields: [userId], references: [id])
-  choreographies  Choreography[]
+  user            User            @relation(fields: [userId], references: [id])
   classes         ExerciseClass[] @relation("ClassesOnSongs")
   tags            Tag[]           @relation("TagsOnSongs")
   playlists       Playlist[]      @relation("PlaylistsOnSongs")
+
+  @@index([deletedAt])
 }
 
 model Playlist {
-  id          Int      @id @default(autoincrement())
+  id          Int       @id @default(autoincrement())
   name        String
   description String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
   userId      String
-  user        User     @relation(fields: [userId], references: [id])
-  songs       Song[]   @relation("PlaylistsOnSongs")
+  user        User      @relation(fields: [userId], references: [id])
+  songs       Song[]    @relation("PlaylistsOnSongs")
+
+  @@index([deletedAt])
 }

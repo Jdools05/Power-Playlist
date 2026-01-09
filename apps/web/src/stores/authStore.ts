@@ -27,7 +27,6 @@ export const useAuthStore = defineStore('auth', () => {
       playlists: playlistsStore.playlists,
       classes: classesStore.classes,
       tags: tagsStore.tags,
-      choreographies: songsStore.choreographies,
     };
 
     try {
@@ -62,7 +61,7 @@ export const useAuthStore = defineStore('auth', () => {
         await playlistsStore.clear();
 
         // Bulk add new data
-        await songsStore.bulkAdd({ songs: data.songs, choreographies: data.choreographies });
+        await songsStore.bulkAdd({ songs: data.songs });
         await playlistsStore.bulkAdd(data.playlists);
         await classesStore.bulkAdd(data.classes);
         await tagsStore.bulkAdd(data.tags);
@@ -103,7 +102,6 @@ export const useAuthStore = defineStore('auth', () => {
             playlists: [],
             classes: classesStore.classes,
             tags: tagsStore.tags,
-            choreographies: songsStore.choreographies,
           };
           
           try {

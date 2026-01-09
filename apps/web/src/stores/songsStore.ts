@@ -8,7 +8,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { db } from '../db';
-import type { Song, Choreography, CreateSongInput, CreateChoreographyInput } from 'shared';
+import type { Song, CreateSongInput } from 'shared';
 import { LIMITS, LIMIT_MESSAGES } from '../constants';
 import { API_BASE_URL } from '../config';
 import { useSyncStatusStore } from './syncStatusStore';
@@ -16,7 +16,6 @@ import { useSyncStatusStore } from './syncStatusStore';
 export const useSongsStore = defineStore('songs', () => {
   // Reactive state
   const songs = ref<Song[]>([]);
-  const choreographies = ref<Choreography[]>([]);
   const isLoading = ref(false);
   const error = ref<string | null>(null);
 
@@ -37,21 +36,10 @@ export const useSongsStore = defineStore('songs', () => {
   }
 
   /**
-   * Load all choreographies from the database.
-   */
-  async function loadChoreographies(): Promise<void> {
-    try {
-      choreographies.value = await db.choreographies.toArray();
-    } catch (e) {
-      console.error('Failed to load choreographies:', e);
-    }
-  }
-
-  /**
-   * Load both songs and choreographies.
+   * Load songs.
    */
   async function loadAll(): Promise<void> {
-    await Promise.all([loadSongs(), loadChoreographies()]);
+    await loadSongs();
   }
 
   /**
@@ -133,36 +121,39 @@ export const useSongsStore = defineStore('songs', () => {
   }
 
   /**
-   * Delete a song and all its associated choreographies.
+   * Delete a song.
    */
   async function deleteSong(id: number): Promise<void> {
-    const syncStatusStore = useSyncStatusStore();
     error.value = null;
     try {
-      // Use a transaction to ensure atomic deletion
-      await db.transaction('rw', [db.songs, db.choreographies], async () => {
-        // Delete all choreographies for this song
-        await db.choreographies.where('songId').equals(id).delete();
-        // Delete the song
-        await db.songs.delete(id);
-      });
-      await loadAll();
-      
-      // Sync to server if authenticated
       const { useAuthStore } = await import('./authStore');
       const authStore = useAuthStore();
+      
       if (authStore.isAuthenticated) {
-        syncStatusStore.startSync();
-        syncToServer()
-          .then(() => syncStatusStore.endSync(true))
-          .catch(err => {
-            console.error('Failed to sync song deletion to server:', err);
-            syncStatusStore.endSync(false, 'Failed to sync deletion');
+        try {
+          const response = await fetch(`${API_BASE_URL}/songs/${id}`, {
+            method: 'DELETE',
+            credentials: 'include',
           });
+          
+          if (!response.ok) {
+            throw new Error(`Failed to delete song: ${response.statusText}`);
+          }
+        } catch (syncError) {
+          console.error('Failed to delete from server:', syncError);
+          error.value = 'Failed to delete from server';
+          throw syncError;
+        }
       }
+      
+      await db.songs.delete(id);
+      await loadSongs();
     } catch (e) {
-      error.value = e instanceof Error ? e.message : 'Failed to delete song';
+      if (!error.value) {
+        error.value = e instanceof Error ? e.message : 'Failed to delete song';
+      }
       console.error('Failed to delete song:', e);
+      throw e;
     }
   }
 
@@ -182,7 +173,6 @@ export const useSongsStore = defineStore('songs', () => {
           playlists: [],
           classes: [],
           tags: [],
-          choreographies: choreographies.value,
         }),
       });
 
@@ -198,16 +188,12 @@ export const useSongsStore = defineStore('songs', () => {
       if (fetchResponse.ok) {
         const data = await fetchResponse.json();
         await db.songs.clear();
-        await db.choreographies.clear();
         
         if (data.songs.length > 0) {
           await db.songs.bulkPut(data.songs);
         }
-        if (data.choreographies.length > 0) {
-          await db.choreographies.bulkPut(data.choreographies);
-        }
         
-        await loadAll();
+        await loadSongs();
       }
     } catch (e) {
       console.error('Failed to sync songs to server:', e);
@@ -216,82 +202,10 @@ export const useSongsStore = defineStore('songs', () => {
   }
 
   /**
-   * Add a choreography to a song.
-   */
-  async function addChoreography(input: CreateChoreographyInput): Promise<number | undefined> {
-    error.value = null;
-    
-    // Check limit per song
-    const existingCount = choreographies.value.filter(c => c.songId === input.songId).length;
-    if (existingCount >= LIMITS.MAX_CHOREOGRAPHIES_PER_SONG) {
-      error.value = LIMIT_MESSAGES.CHOREOGRAPHIES;
-      throw new Error(error.value);
-    }
-    
-    try {
-      const now = new Date();
-      const id = await db.choreographies.add({
-        ...input,
-        createdAt: now,
-        updatedAt: now,
-      });
-      await loadChoreographies();
-      return id;
-    } catch (e) {
-      if (!error.value) {
-        error.value = e instanceof Error ? e.message : 'Failed to add choreography';
-      }
-      console.error('Failed to add choreography:', e);
-      throw e;
-    }
-  }
-
-  /**
-   * Update a choreography.
-   */
-  async function updateChoreography(
-    id: number,
-    updates: Partial<CreateChoreographyInput>
-  ): Promise<void> {
-    error.value = null;
-    try {
-      await db.choreographies.update(id, {
-        ...updates,
-        updatedAt: new Date(),
-      });
-      await loadChoreographies();
-    } catch (e) {
-      error.value = e instanceof Error ? e.message : 'Failed to update choreography';
-      console.error('Failed to update choreography:', e);
-    }
-  }
-
-  /**
-   * Delete a choreography by ID.
-   */
-  async function deleteChoreography(id: number): Promise<void> {
-    error.value = null;
-    try {
-      await db.choreographies.delete(id);
-      await loadChoreographies();
-    } catch (e) {
-      error.value = e instanceof Error ? e.message : 'Failed to delete choreography';
-      console.error('Failed to delete choreography:', e);
-    }
-  }
-
-  /**
    * Get a song by ID.
    */
   function getSongById(id: number): Song | undefined {
     return songs.value.find(s => s.id === id);
-  }
-
-  /**
-   * Get all choreographies for a specific song.
-   */
-  function getChoreographiesForSong(songId: number): Choreography[] {
-    return choreographies.value.filter(c => c.songId === songId);
   }
 
   /**
@@ -311,46 +225,35 @@ export const useSongsStore = defineStore('songs', () => {
   }
 
   async function clear() {
-    await Promise.all([db.songs.clear(), db.choreographies.clear()]);
+    await db.songs.clear();
     songs.value = [];
-    choreographies.value = [];
   }
 
-  async function bulkAdd(data: { songs: Song[], choreographies: Choreography[] }) {
+  async function bulkAdd(data: { songs: Song[] }) {
     await db.songs.clear();
-    await db.choreographies.clear();
     
     if (data.songs.length > 0) {
       await db.songs.bulkPut(data.songs);
     }
-    if (data.choreographies.length > 0) {
-      await db.choreographies.bulkPut(data.choreographies);
-    }
     
-    await loadAll();
+    await loadSongs();
   }
 
   return {
     // State
     songs,
-    choreographies,
     isLoading,
     error,
     // Actions
     loadSongs,
-    loadChoreographies,
     loadAll,
     addSong,
     updateSong,
     deleteSong,
-    addChoreography,
-    updateChoreography,
-    deleteChoreography,
     clear,
     bulkAdd,
     // Getters
     getSongById,
-    getChoreographiesForSong,
     getSongsByClassId,
     formatDuration,
   };

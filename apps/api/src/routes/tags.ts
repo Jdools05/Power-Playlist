@@ -10,7 +10,7 @@ export function registerTagRoutes(fastify: FastifyInstance, options: any, done: 
       return reply.status(401).send({ message: 'Unauthorized' });
     }
     const tags = await prisma.tag.findMany({
-        where: { userId: request.session.user.id }
+        where: { userId: request.session.user.id, deletedAt: null }
     });
     return tags.map(toSharedTag);
   });
@@ -19,7 +19,7 @@ export function registerTagRoutes(fastify: FastifyInstance, options: any, done: 
       return reply.status(401).send({ message: 'Unauthorized' });
     }
     const tag = await prisma.tag.findFirst({
-        where: { id: +req.params.id, userId: req.session.user.id }
+        where: { id: +req.params.id, userId: req.session.user.id, deletedAt: null }
     });
     if (!tag) {
       return reply.status(404).send({ message: 'Tag not found' });
@@ -37,6 +37,24 @@ export function registerTagRoutes(fastify: FastifyInstance, options: any, done: 
         }
     });
     return toSharedTag(newTag);
+  });
+
+  fastify.delete<{ Params: { id: string } }>('/tags/:id', async (req, reply) => {
+    if (!req.session.user) {
+      return reply.status(401).send({ message: 'Unauthorized' });
+    }
+    const tagId = parseInt(req.params.id);
+    const tag = await prisma.tag.findFirst({
+      where: { id: tagId, userId: req.session.user.id, deletedAt: null }
+    });
+    if (!tag) {
+      return reply.status(404).send({ message: 'Tag not found' });
+    }
+    await prisma.tag.update({
+      where: { id: tagId },
+      data: { deletedAt: new Date() }
+    });
+    return reply.status(200).send({ success: true });
   });
 
     done();

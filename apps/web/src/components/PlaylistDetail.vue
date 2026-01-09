@@ -152,9 +152,7 @@ const songsToAdd = ref<number[]>([]);
  */
 async function addSelectedToPlaylist() {
   if (props.playlist.id && songsToAdd.value.length > 0) {
-    for (const songId of songsToAdd.value) {
-      await playlistsStore.addSongToPlaylist(props.playlist.id, songId);
-    }
+    await playlistsStore.addSongsToPlaylist(props.playlist.id, songsToAdd.value);
     songsToAdd.value = [];
   }
 }

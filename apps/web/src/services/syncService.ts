@@ -31,10 +31,19 @@ export async function queuePatch(patch: SyncPatch<Playlist>): Promise<void> {
   const existingPatches = await getQueuedPatches(patch.entity, patch.entityId);
 
   if (existingPatches.length > 0) {
-    // If a patch already exists, update it
-    await db.syncPatches.update(existingPatches[0].id!, patch);
+    const existingPatch = existingPatches[0];
+    if (existingPatch?.id !== undefined) {
+      const mergedPatch = {
+        ...existingPatch.patch,
+        ...patch.patch,
+      };
+      
+      await db.syncPatches.update(existingPatch.id, {
+        patch: mergedPatch,
+        updatedAt: new Date(),
+      } as any);
+    }
   } else {
-    // Otherwise, add a new patch
     await db.syncPatches.add(patch);
   }
 }
@@ -123,7 +132,7 @@ export async function sendPlaylistPatch(
     body: JSON.stringify({
       id: entityId,
       patch,
-      updatedAt: updatedAt.toISOString(),
+      updatedAt: new Date(updatedAt).toISOString(),
     }),
   });
 
@@ -209,11 +218,16 @@ export async function applyLocalPatches(serverPlaylists: Playlist[]): Promise<Pl
   for (const patch of patches) {
     const playlist = playlistMap.get(patch.entityId);
     if (playlist) {
-      playlistMap.set(patch.entityId, {
-        ...playlist,
-        ...patch.patch,
-        updatedAt: patch.updatedAt,
-      });
+      const patchTime = new Date(patch.updatedAt).getTime();
+      const serverTime = new Date(playlist.updatedAt).getTime();
+      
+      if (patchTime >= serverTime) {
+        playlistMap.set(patch.entityId, {
+          ...playlist,
+          ...patch.patch,
+          updatedAt: patch.updatedAt,
+        });
+      }
     }
   }
 
@@ -227,9 +241,12 @@ export async function applyLocalPatches(serverPlaylists: Playlist[]): Promise<Pl
 export async function resolveConflictKeepLocal(
   patchId: number
 ): Promise<void> {
+  const patch = await db.syncPatches.get(patchId);
+  if (!patch) return;
+  
   await db.syncPatches.update(patchId, {
     updatedAt: new Date(),
-  });
+  } as any);
 }
 
 /**
@@ -242,9 +259,11 @@ export async function resolveConflictUseServer(
 ): Promise<void> {
   await removePatch(patchId);
   
-  await db.playlists.put({
-    ...serverVersion,
-    createdAt: new Date(serverVersion.createdAt),
-    updatedAt: new Date(serverVersion.updatedAt),
-  });
+  if (serverVersion.id) {
+    await db.playlists.put({
+      ...serverVersion,
+      createdAt: new Date(serverVersion.createdAt),
+      updatedAt: new Date(serverVersion.updatedAt),
+    });
+  }
 }

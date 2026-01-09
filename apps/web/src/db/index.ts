@@ -9,7 +9,7 @@
  */
 
 import Dexie, { type Table } from 'dexie';
-import type { Playlist, Song, Choreography, ExerciseClass, Tag, Setting, SyncPatch } from '../types';
+import type { Playlist, Song, ExerciseClass, Tag, Setting, SyncPatch } from '../types';
 
 /**
  * PowerPlaylistDB extends Dexie to provide typed table access.
@@ -19,7 +19,6 @@ export class PowerPlaylistDB extends Dexie {
   // Typed table declarations for TypeScript support
   playlists!: Table<Playlist, number>;
   songs!: Table<Song, number>;
-  choreographies!: Table<Choreography, number>;
   exerciseClasses!: Table<ExerciseClass, number>;
   tags!: Table<Tag, number>;
   settings!: Table<Setting, string>;
@@ -46,9 +45,6 @@ export class PowerPlaylistDB extends Dexie {
       // Songs: indexed by id, name, and classIds (multi-entry for array queries)
       songs: '++id, name, spotifyId, *classIds, createdAt, updatedAt',
       
-      // Choreographies: indexed by id and songId for filtering by song
-      choreographies: '++id, songId, name, usesWeights, createdAt, updatedAt',
-      
       // Exercise Classes: indexed by id and name
       exerciseClasses: '++id, name, createdAt, updatedAt',
     });
@@ -59,7 +55,6 @@ export class PowerPlaylistDB extends Dexie {
     this.version(2).stores({
       playlists: '++id, name, createdAt, updatedAt',
       songs: '++id, name, spotifyId, *classIds, *tagIds, createdAt, updatedAt',
-      choreographies: '++id, songId, name, usesWeights, createdAt, updatedAt',
       exerciseClasses: '++id, name, createdAt, updatedAt',
       tags: '++id, name, createdAt, updatedAt',
     }).upgrade(tx => {
