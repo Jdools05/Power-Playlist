@@ -9,13 +9,11 @@
 
 export type {
   ExerciseClass,
-  Choreography,
   Tag,
   Song,
   Playlist,
   CreatePlaylistInput,
   CreateSongInput,
-  CreateChoreographyInput,
   CreateExerciseClassInput,
   CreateTagInput,
   Setting,

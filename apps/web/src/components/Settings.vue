@@ -39,7 +39,6 @@ async function handleSync() {
       playlists: [],
       classes: classesStore.classes,
       tags: tagsStore.tags,
-      choreographies: songsStore.choreographies,
     };
 
     const response = await fetch(`${API_BASE_URL}/sync`, {
@@ -67,7 +66,7 @@ async function handleSync() {
 
     if (fetchResponse.ok) {
       const data = await fetchResponse.json();
-      await songsStore.bulkAdd({ songs: data.songs, choreographies: data.choreographies });
+      await songsStore.bulkAdd({ songs: data.songs });
       await classesStore.bulkAdd(data.classes);
       await tagsStore.bulkAdd(data.tags);
     }
@@ -97,7 +96,7 @@ async function handleSync() {
       <h3>Data Sync</h3>
       <div v-if="authStore.isAuthenticated">
         <p>Playlists sync automatically on app load with timestamp-based conflict resolution.</p>
-        <p>Use this button to manually sync songs, tags, classes, and choreographies.</p>
+        <p>Use this button to manually sync songs, tags, and classes.</p>
         <button @click="handleSync" class="btn btn-success">Sync Now</button>
       </div>
       <div v-else>

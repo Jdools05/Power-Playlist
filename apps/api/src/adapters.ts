@@ -4,7 +4,6 @@ import {
   Song as PrismaSong,
   ExerciseClass as PrismaExerciseClass,
   Tag as PrismaTag,
-  Choreography as PrismaChoreography,
   WeightCategory as PrismaWeightCategory,
 } from '@prisma/client';
 import {
@@ -13,7 +12,6 @@ import {
   Song,
   ExerciseClass,
   Tag,
-  Choreography,
   WeightCategory,
 } from '@power-playlist/shared';
 
@@ -28,6 +26,7 @@ export const toSharedPlaylist = (
 ): Playlist => ({
   ...playlist,
   description: playlist.description ?? undefined,
+  deletedAt: playlist.deletedAt ?? undefined,
   songIds: playlist.songs.map((s) => s.id),
 });
 
@@ -40,6 +39,7 @@ export const toSharedSong = (
   spotifyId: song.spotifyId ?? undefined,
   usesWeights: song.usesWeights ?? undefined,
   weightCategory: song.weightCategory as WeightCategory,
+  deletedAt: song.deletedAt ?? undefined,
 });
 
 export const toSharedClass = (
@@ -47,16 +47,11 @@ export const toSharedClass = (
 ): ExerciseClass => ({
   ...exerciseClass,
   description: exerciseClass.description ?? undefined,
+  deletedAt: exerciseClass.deletedAt ?? undefined,
 });
 
 export const toSharedTag = (tag: PrismaTag): Tag => ({
   ...tag,
   color: tag.color ?? undefined,
-});
-
-export const toSharedChoreography = (
-  choreography: PrismaChoreography
-): Choreography => ({
-  ...choreography,
-  notes: choreography.notes ?? undefined,
+  deletedAt: tag.deletedAt ?? undefined,
 });

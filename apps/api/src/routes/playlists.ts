@@ -10,7 +10,7 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
       return reply.status(401).send({ message: 'Unauthorized' });
     }
     const playlists = await prisma.playlist.findMany({
-        where: { userId: request.session.user.id },
+        where: { userId: request.session.user.id, deletedAt: null },
         include: { songs: true }
     });
     return playlists.map(toSharedPlaylist);
@@ -20,7 +20,7 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
       return reply.status(401).send({ message: 'Unauthorized' });
     }
     const playlist = await prisma.playlist.findFirst({
-        where: { id: +req.params.id, userId: req.session.user.id },
+        where: { id: +req.params.id, userId: req.session.user.id, deletedAt: null },
         include: { songs: true }
     });
     if (!playlist) {
@@ -55,7 +55,7 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
     const { patch, updatedAt: clientUpdatedAt } = req.body;
 
     const currentPlaylist = await prisma.playlist.findFirst({
-      where: { id: playlistId, userId: req.session.user.id },
+      where: { id: playlistId, userId: req.session.user.id, deletedAt: null },
       include: { songs: true }
     });
 
@@ -64,9 +64,14 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
     }
 
     const clientTime = new Date(clientUpdatedAt);
-    const serverTime = currentPlaylist.updatedAt;
+    const serverTime = new Date(currentPlaylist.updatedAt);
 
-    if (clientTime <= serverTime) {
+    const isAdditiveSongChange = patch.songIds !== undefined && 
+      Array.isArray(patch.songIds) &&
+      patch.songIds.length > currentPlaylist.songs.length &&
+      currentPlaylist.songs.every(s => patch.songIds!.includes(s.id));
+
+    if (clientTime < serverTime && !isAdditiveSongChange) {
       return reply.status(409).send({
         success: false,
         conflict: {
@@ -108,14 +113,17 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
 
     const playlistId = parseInt(req.params.id);
     const playlist = await prisma.playlist.findFirst({
-      where: { id: playlistId, userId: req.session.user.id }
+      where: { id: playlistId, userId: req.session.user.id, deletedAt: null }
     });
 
     if (!playlist) {
       return reply.status(404).send({ message: 'Playlist not found' });
     }
 
-    await prisma.playlist.delete({ where: { id: playlistId } });
+    await prisma.playlist.update({
+      where: { id: playlistId },
+      data: { deletedAt: new Date() }
+    });
     return reply.status(200).send({ success: true });
   });
 

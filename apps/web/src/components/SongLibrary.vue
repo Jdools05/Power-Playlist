@@ -57,7 +57,7 @@ async function handleDelete(song: Song) {
   
   const confirmed = confirm(
     `Are you sure you want to delete "${song.name}"?\n\n` +
-    'This will also remove it from all playlists and delete its choreographies.'
+    'This will also remove it from all playlists.'
   );
   
   if (confirmed) {

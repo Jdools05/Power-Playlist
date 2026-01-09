@@ -196,8 +196,26 @@ export const usePlaylistsStore = defineStore('playlists', () => {
             await loadPlaylists();
             syncStatusStore.endSync(true);
           } else if (result.conflict) {
-            // Handle conflict
-            conflicts.value = [{ patch: { entity: 'playlist', entityId: id, patch: toRaw(updates), updatedAt: now }, serverVersion: result.conflict.serverVersion }];
+            const existingPatches = await syncService.getQueuedPatches('playlist', id);
+            
+            if (existingPatches.length === 0) {
+              await syncService.queuePatch({
+                entity: 'playlist',
+                entityId: id,
+                patch: toRaw(updates),
+                updatedAt: now,
+              });
+            }
+            
+            conflicts.value = [{ 
+              patch: { 
+                entity: 'playlist', 
+                entityId: id, 
+                patch: toRaw(updates), 
+                updatedAt: now 
+              }, 
+              serverVersion: result.conflict.serverVersion 
+            }];
             syncStatusStore.endSync(false, 'Sync conflict detected');
           }
         } catch (syncError) {
@@ -279,6 +297,28 @@ export const usePlaylistsStore = defineStore('playlists', () => {
   }
 
   /**
+   * Add multiple songs to a playlist in a single transaction.
+   */
+  async function addSongsToPlaylist(playlistId: number, songIds: number[]): Promise<void> {
+    const playlist = playlists.value.find(p => p.id === playlistId);
+    if (!playlist) {
+      error.value = 'Playlist not found';
+      return;
+    }
+
+    const existingIds = new Set(playlist.songIds);
+    const newSongIds = songIds.filter(id => !existingIds.has(id));
+    
+    if (newSongIds.length === 0) {
+      return;
+    }
+
+    await updatePlaylist(playlistId, {
+      songIds: [...playlist.songIds, ...newSongIds],
+    });
+  }
+
+  /**
    * Remove a song from a playlist.
    */
   async function removeSongFromPlaylist(playlistId: number, songId: number): Promise<void> {
@@ -350,15 +390,25 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     const conflict = conflicts.value[conflictIndex];
     if (!conflict) return;
     
-    const patches = await syncService.getQueuedPatches('playlist', conflict.patch.entityId);
-    if (patches.length > 0 && patches[0]) {
-      await syncService.resolveConflictKeepLocal(
-        patches[0].id!
-      );
-      
-      const syncResult = await syncService.syncPatches();
-      conflicts.value = syncResult.conflicts;
-      await loadPlaylists();
+    const syncStatusStore = useSyncStatusStore();
+    syncStatusStore.startSync();
+    
+    try {
+      const patches = await syncService.getQueuedPatches('playlist', conflict.patch.entityId);
+      if (patches.length > 0 && patches[0]) {
+        await syncService.resolveConflictKeepLocal(patches[0].id!);
+        
+        const syncResult = await syncService.syncPatches();
+        conflicts.value = syncResult.conflicts;
+        await loadPlaylists();
+        syncStatusStore.endSync(true);
+      } else {
+        conflicts.value.splice(conflictIndex, 1);
+        syncStatusStore.endSync(true);
+      }
+    } catch (e) {
+      console.error('Failed to resolve conflict:', e);
+      syncStatusStore.endSync(false, 'Failed to resolve conflict');
     }
   }
 
@@ -369,11 +419,23 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     const conflict = conflicts.value[conflictIndex];
     if (!conflict) return;
     
-    const patches = await syncService.getQueuedPatches('playlist', conflict.patch.entityId);
-    if (patches.length > 0 && patches[0]) {
-      await syncService.resolveConflictUseServer(patches[0].id!, toRaw(conflict.serverVersion));
+    const syncStatusStore = useSyncStatusStore();
+    syncStatusStore.startSync();
+    
+    try {
+      const patches = await syncService.getQueuedPatches('playlist', conflict.patch.entityId);
+      if (patches.length > 0 && patches[0]) {
+        await syncService.resolveConflictUseServer(patches[0].id!, toRaw(conflict.serverVersion));
+      }
+      
       conflicts.value.splice(conflictIndex, 1);
       await loadPlaylists();
+      syncStatusStore.endSync(true);
+    } catch (e) {
+      console.error('Failed to resolve conflict:', e);
+      conflicts.value.splice(conflictIndex, 1);
+      await loadPlaylists();
+      syncStatusStore.endSync(false, 'Failed to resolve conflict');
     }
   }
 
@@ -400,6 +462,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     updatePlaylist,
     deletePlaylist,
     addSongToPlaylist,
+    addSongsToPlaylist,
     removeSongFromPlaylist,
     reorderPlaylistSongs,
     resolveConflictKeepLocal,

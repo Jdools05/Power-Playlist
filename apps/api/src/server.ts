@@ -52,7 +52,6 @@ import { registerSongRoutes } from './routes/songs.js';
 import { registerPlaylistRoutes } from './routes/playlists.js';
 import { registerClassRoutes } from './routes/classes.js';
 import { registerTagRoutes } from './routes/tags.js';
-import { registerChoreographyRoutes } from './routes/choreographies.js';
 import { registerSyncRoutes } from './routes/sync.js';
 
 fastify.register(registerAuthRoutes, { prefix: '/api' });
@@ -62,7 +61,6 @@ fastify.register(registerSongRoutes, { prefix: '/api' });
 fastify.register(registerPlaylistRoutes, { prefix: '/api' });
 fastify.register(registerClassRoutes, { prefix: '/api' });
 fastify.register(registerTagRoutes, { prefix: '/api' });
-fastify.register(registerChoreographyRoutes, { prefix: '/api' });
 fastify.register(registerSyncRoutes, { prefix: '/api' });
 
 // Health check endpoint

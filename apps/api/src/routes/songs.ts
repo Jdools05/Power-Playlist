@@ -10,7 +10,7 @@ export function registerSongRoutes(fastify: FastifyInstance, options: any, done:
       return reply.status(401).send({ message: 'Unauthorized' });
     }
     const songs = await prisma.song.findMany({
-        where: { userId: request.session.user.id },
+        where: { userId: request.session.user.id, deletedAt: null },
         include: { classes: true, tags: true }
     });
     return songs.map(toSharedSong);
@@ -20,7 +20,7 @@ export function registerSongRoutes(fastify: FastifyInstance, options: any, done:
       return reply.status(401).send({ message: 'Unauthorized' });
     }
     const song = await prisma.song.findFirst({
-        where: { id: +req.params.id, userId: req.session.user.id },
+        where: { id: +req.params.id, userId: req.session.user.id, deletedAt: null },
         include: { classes: true, tags: true }
     });
     if (!song) {
@@ -47,6 +47,24 @@ export function registerSongRoutes(fastify: FastifyInstance, options: any, done:
         include: { classes: true, tags: true }
     });
     return toSharedSong(newSong);
+  });
+
+  fastify.delete<{ Params: { id: string } }>('/songs/:id', async (req, reply) => {
+    if (!req.session.user) {
+      return reply.status(401).send({ message: 'Unauthorized' });
+    }
+    const songId = parseInt(req.params.id);
+    const song = await prisma.song.findFirst({
+      where: { id: songId, userId: req.session.user.id, deletedAt: null }
+    });
+    if (!song) {
+      return reply.status(404).send({ message: 'Song not found' });
+    }
+    await prisma.song.update({
+      where: { id: songId },
+      data: { deletedAt: new Date() }
+    });
+    return reply.status(200).send({ success: true });
   });
 
     done();

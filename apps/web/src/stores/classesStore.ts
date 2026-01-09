@@ -117,27 +117,36 @@ export const useClassesStore = defineStore('classes', () => {
    * Note: This does not remove class associations from songs.
    */
   async function deleteClass(id: number): Promise<void> {
-    const syncStatusStore = useSyncStatusStore();
     error.value = null;
     try {
-      await db.exerciseClasses.delete(id);
-      await loadClasses();
-      
-      // Sync to server if authenticated
       const { useAuthStore } = await import('./authStore');
       const authStore = useAuthStore();
+      
       if (authStore.isAuthenticated) {
-        syncStatusStore.startSync();
-        syncToServer()
-          .then(() => syncStatusStore.endSync(true))
-          .catch(err => {
-            console.error('Failed to sync class deletion to server:', err);
-            syncStatusStore.endSync(false, 'Failed to sync class deletion');
+        try {
+          const response = await fetch(`${API_BASE_URL}/classes/${id}`, {
+            method: 'DELETE',
+            credentials: 'include',
           });
+          
+          if (!response.ok) {
+            throw new Error(`Failed to delete class: ${response.statusText}`);
+          }
+        } catch (syncError) {
+          console.error('Failed to delete from server:', syncError);
+          error.value = 'Failed to delete from server';
+          throw syncError;
+        }
       }
+      
+      await db.exerciseClasses.delete(id);
+      await loadClasses();
     } catch (e) {
-      error.value = e instanceof Error ? e.message : 'Failed to delete class';
+      if (!error.value) {
+        error.value = e instanceof Error ? e.message : 'Failed to delete class';
+      }
       console.error('Failed to delete class:', e);
+      throw e;
     }
   }
 
@@ -165,7 +174,6 @@ export const useClassesStore = defineStore('classes', () => {
           playlists: playlistsStore.playlists,
           classes: classes.value,
           tags: tagsStore.tags,
-          choreographies: songsStore.choreographies,
         }),
       });
 

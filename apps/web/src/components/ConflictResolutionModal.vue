@@ -6,23 +6,36 @@
   - Use server version (discard local changes)
 -->
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { usePlaylistsStore } from '../stores';
 
 const playlistsStore = usePlaylistsStore();
 
 const hasConflicts = computed(() => playlistsStore.conflicts.length > 0);
+const isResolving = ref(false);
 
 function formatDate(date: Date): string {
   return new Date(date).toLocaleString();
 }
 
 async function keepLocal(index: number) {
-  await playlistsStore.resolveConflictKeepLocal(index);
+  if (isResolving.value) return;
+  isResolving.value = true;
+  try {
+    await playlistsStore.resolveConflictKeepLocal(index);
+  } finally {
+    isResolving.value = false;
+  }
 }
 
 async function useServer(index: number) {
-  await playlistsStore.resolveConflictUseServer(index);
+  if (isResolving.value) return;
+  isResolving.value = true;
+  try {
+    await playlistsStore.resolveConflictUseServer(index);
+  } finally {
+    isResolving.value = false;
+  }
 }
 
 function getDisplayValue(obj: any): string {
@@ -76,11 +89,19 @@ function getDisplayValue(obj: any): string {
         </div>
 
         <div class="conflict-actions">
-          <button class="btn btn-local" @click="keepLocal(index)">
-            Keep My Version
+          <button 
+            class="btn btn-local" 
+            @click="keepLocal(index)"
+            :disabled="isResolving"
+          >
+            {{ isResolving ? 'Resolving...' : 'Keep My Version' }}
           </button>
-          <button class="btn btn-server" @click="useServer(index)">
-            Use Server Version
+          <button 
+            class="btn btn-server" 
+            @click="useServer(index)"
+            :disabled="isResolving"
+          >
+            {{ isResolving ? 'Resolving...' : 'Use Server Version' }}
           </button>
         </div>
       </div>
@@ -206,12 +227,19 @@ function getDisplayValue(obj: any): string {
   transition: all 0.2s;
 }
 
+.btn:disabled {
+  background-color: var(--color-background-mute);
+  color: var(--color-text-light);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .btn-local {
   background: var(--color-primary);
   color: white;
 }
 
-.btn-local:hover {
+.btn-local:not(:disabled):hover {
   background: var(--color-primary-hover);
   transform: translateY(-1px);
 }
@@ -221,7 +249,7 @@ function getDisplayValue(obj: any): string {
   color: white;
 }
 
-.btn-server:hover {
+.btn-server:not(:disabled):hover {
   background: var(--color-success-hover);
   transform: translateY(-1px);
 }

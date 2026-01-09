@@ -14,22 +14,7 @@ export interface ExerciseClass {
   description?: string;
   createdAt: Date;
   updatedAt: Date;
-  userId?: string;
-}
-
-/**
- * Represents a choreography for a song.
- * Each song can have multiple choreographies, allowing different routines
- * for the same music.
- */
-export interface Choreography {
-  id?: number;
-  songId: number;
-  name: string;
-  usesWeights: boolean; // Whether this choreography requires weights
-  notes?: string;
-  createdAt: Date;
-  updatedAt: Date;
+  deletedAt?: Date | null;
   userId?: string;
 }
 
@@ -43,6 +28,7 @@ export interface Tag {
   color?: string; // Optional hex color for visual distinction
   createdAt: Date;
   updatedAt: Date;
+  deletedAt?: Date | null;
   userId?: string;
 }
 
@@ -63,6 +49,7 @@ export interface Song {
   weightCategory?: WeightCategory;
   createdAt: Date;
   updatedAt: Date;
+  deletedAt?: Date | null;
   userId?: string;
 }
 
@@ -77,33 +64,29 @@ export interface Playlist {
   songIds: number[]; // Ordered list of song IDs in this playlist
   createdAt: Date;
   updatedAt: Date;
+  deletedAt?: Date | null;
   userId?: string;
 }
 
 /**
  * Input type for creating a new playlist (without auto-generated fields).
  */
-export type CreatePlaylistInput = Omit<Playlist, 'id' | 'createdAt' | 'updatedAt'>;
+export type CreatePlaylistInput = Omit<Playlist, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
 
 /**
  * Input type for creating a new song (without auto-generated fields).
  */
-export type CreateSongInput = Omit<Song, 'id' | 'createdAt' | 'updatedAt'>;
-
-/**
- * Input type for creating a new choreography (without auto-generated fields).
- */
-export type CreateChoreographyInput = Omit<Choreography, 'id' | 'createdAt' | 'updatedAt'>;
+export type CreateSongInput = Omit<Song, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
 
 /**
  * Input type for creating a new exercise class (without auto-generated fields).
  */
-export type CreateExerciseClassInput = Omit<ExerciseClass, 'id' | 'createdAt' | 'updatedAt'>;
+export type CreateExerciseClassInput = Omit<ExerciseClass, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
 
 /**
  * Input type for creating a new tag (without auto-generated fields).
  */
-export type CreateTagInput = Omit<Tag, 'id' | 'createdAt' | 'updatedAt'>;
+export type CreateTagInput = Omit<Tag, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
 
 /**
  * Represents a user of the application.
@@ -158,6 +141,6 @@ export interface UpdateResponse<T> {
  */
 export interface UpdatePlaylistInput {
   id: number;
-  patch: Partial<Omit<Playlist, 'id' | 'createdAt' | 'updatedAt' | 'userId'>>;
+  patch: Partial<Omit<Playlist, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'userId'>>;
   updatedAt: Date;
 }

@@ -11,7 +11,6 @@ export const LIMITS = {
   MAX_PLAYLISTS: 500,
   MAX_TAGS: 100,
   MAX_EXERCISE_CLASSES: 100,
-  MAX_CHOREOGRAPHIES_PER_SONG: 100,
   MAX_SONGS_PER_PLAYLIST: 1000,
 } as const;
 
@@ -21,6 +20,5 @@ export const LIMIT_MESSAGES = {
   PLAYLISTS: `You've reached the maximum limit of ${LIMITS.MAX_PLAYLISTS} playlists. Please delete some playlists before adding more.`,
   TAGS: `You've reached the maximum limit of ${LIMITS.MAX_TAGS} tags. Please delete some tags before adding more.`,
   EXERCISE_CLASSES: `You've reached the maximum limit of ${LIMITS.MAX_EXERCISE_CLASSES} exercise classes. Please delete some classes before adding more.`,
-  CHOREOGRAPHIES: `You've reached the maximum limit of ${LIMITS.MAX_CHOREOGRAPHIES_PER_SONG} choreographies per song.`,
   PLAYLIST_SONGS: `You've reached the maximum limit of ${LIMITS.MAX_SONGS_PER_PLAYLIST} songs per playlist.`,
 } as const;

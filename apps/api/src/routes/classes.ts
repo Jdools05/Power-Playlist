@@ -10,7 +10,7 @@ export function registerClassRoutes(fastify: FastifyInstance, options: any, done
       return reply.status(401).send({ message: 'Unauthorized' });
     }
     const classes = await prisma.exerciseClass.findMany({
-        where: { userId: request.session.user.id }
+        where: { userId: request.session.user.id, deletedAt: null }
     });
     return classes.map(toSharedClass);
   });
@@ -19,7 +19,7 @@ export function registerClassRoutes(fastify: FastifyInstance, options: any, done
       return reply.status(401).send({ message: 'Unauthorized' });
     }
     const classItem = await prisma.exerciseClass.findFirst({
-        where: { id: +req.params.id, userId: req.session.user.id }
+        where: { id: +req.params.id, userId: req.session.user.id, deletedAt: null }
     });
     if (!classItem) {
       return reply.status(404).send({ message: 'Class not found' });
@@ -37,6 +37,24 @@ export function registerClassRoutes(fastify: FastifyInstance, options: any, done
         }
     });
     return toSharedClass(newClass);
+  });
+
+  fastify.delete<{ Params: { id: string } }>('/classes/:id', async (req, reply) => {
+    if (!req.session.user) {
+      return reply.status(401).send({ message: 'Unauthorized' });
+    }
+    const classId = parseInt(req.params.id);
+    const classItem = await prisma.exerciseClass.findFirst({
+      where: { id: classId, userId: req.session.user.id, deletedAt: null }
+    });
+    if (!classItem) {
+      return reply.status(404).send({ message: 'Class not found' });
+    }
+    await prisma.exerciseClass.update({
+      where: { id: classId },
+      data: { deletedAt: new Date() }
+    });
+    return reply.status(200).send({ success: true });
   });
 
     done();

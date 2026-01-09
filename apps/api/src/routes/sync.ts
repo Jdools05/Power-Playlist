@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { prisma } from '../db.js';
-import { toSharedSong, toSharedPlaylist, toSharedClass, toSharedTag, toSharedChoreography } from '../adapters.js';
-import { Song, Playlist, ExerciseClass, Tag, Choreography } from '@power-playlist/shared';
+import { toSharedSong, toSharedPlaylist, toSharedClass, toSharedTag } from '../adapters.js';
+import { Song, Playlist, ExerciseClass, Tag } from '@power-playlist/shared';
 
 export function registerSyncRoutes(fastify: FastifyInstance, options: any, done: () => void) {
     fastify.get('/data', async (request, reply) => {
@@ -11,20 +11,18 @@ export function registerSyncRoutes(fastify: FastifyInstance, options: any, done:
 
         const userId = request.session.user.id;
 
-        const [songs, playlists, classes, tags, choreographies] = await Promise.all([
-            prisma.song.findMany({ where: { userId }, include: { classes: true, tags: true } }),
-            prisma.playlist.findMany({ where: { userId }, include: { songs: true } }),
-            prisma.exerciseClass.findMany({ where: { userId } }),
-            prisma.tag.findMany({ where: { userId } }),
-            prisma.choreography.findMany({ where: { userId } })
+        const [songs, playlists, classes, tags] = await Promise.all([
+            prisma.song.findMany({ where: { userId, deletedAt: null }, include: { classes: true, tags: true } }),
+            prisma.playlist.findMany({ where: { userId, deletedAt: null }, include: { songs: true } }),
+            prisma.exerciseClass.findMany({ where: { userId, deletedAt: null } }),
+            prisma.tag.findMany({ where: { userId, deletedAt: null } })
         ]);
 
         return {
             songs: songs.map(toSharedSong),
             playlists: playlists.map(toSharedPlaylist),
             classes: classes.map(toSharedClass),
-            tags: tags.map(toSharedTag),
-            choreographies: choreographies.map(toSharedChoreography)
+            tags: tags.map(toSharedTag)
         };
     });
 
@@ -34,12 +32,11 @@ export function registerSyncRoutes(fastify: FastifyInstance, options: any, done:
         }
 
         const userId = request.session.user.id;
-        const { songs, playlists, classes, tags, choreographies } = request.body as {
+        const { songs, playlists, classes, tags } = request.body as {
             songs: Song[];
             playlists: Playlist[];
             classes: ExerciseClass[];
             tags: Tag[];
-            choreographies: Choreography[];
         };
 
         try {
@@ -68,13 +65,13 @@ export function registerSyncRoutes(fastify: FastifyInstance, options: any, done:
                     
                     const existingClassIds = classIds.length > 0 
                         ? (await tx.exerciseClass.findMany({ 
-                            where: { id: { in: classIds }, userId } 
+                            where: { id: { in: classIds }, userId, deletedAt: null } 
                         })).map(c => c.id)
                         : [];
                     
                     const existingTagIds = tagIds.length > 0
                         ? (await tx.tag.findMany({ 
-                            where: { id: { in: tagIds }, userId } 
+                            where: { id: { in: tagIds }, userId, deletedAt: null } 
                         })).map(t => t.id)
                         : [];
                     
@@ -100,7 +97,7 @@ export function registerSyncRoutes(fastify: FastifyInstance, options: any, done:
                     
                     const existingSongIds = songIds.length > 0
                         ? (await tx.song.findMany({ 
-                            where: { id: { in: songIds }, userId } 
+                            where: { id: { in: songIds }, userId, deletedAt: null } 
                         })).map(s => s.id)
                         : [];
                     
@@ -115,15 +112,6 @@ export function registerSyncRoutes(fastify: FastifyInstance, options: any, done:
                             userId,
                             songs: existingSongIds.length > 0 ? { connect: existingSongIds.map(id => ({ id })) } : undefined
                         }
-                    });
-                }
-
-                // Upsert choreographies
-                for (const choreography of choreographies) {
-                    await tx.choreography.upsert({
-                        where: { id: choreography.id || -1 },
-                        update: { ...choreography },
-                        create: { ...choreography, userId }
                     });
                 }
             });

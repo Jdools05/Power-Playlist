@@ -114,27 +114,36 @@ export const useTagsStore = defineStore('tags', () => {
    * Delete a tag.
    */
   async function deleteTag(id: number): Promise<void> {
-    const syncStatusStore = useSyncStatusStore();
     error.value = null;
     try {
-      await db.tags.delete(id);
-      await loadTags();
-      
-      // Sync to server if authenticated
       const { useAuthStore } = await import('./authStore');
       const authStore = useAuthStore();
+      
       if (authStore.isAuthenticated) {
-        syncStatusStore.startSync();
-        syncToServer()
-          .then(() => syncStatusStore.endSync(true))
-          .catch(err => {
-            console.error('Failed to sync tag deletion to server:', err);
-            syncStatusStore.endSync(false, 'Failed to sync tag deletion');
+        try {
+          const response = await fetch(`${API_BASE_URL}/tags/${id}`, {
+            method: 'DELETE',
+            credentials: 'include',
           });
+          
+          if (!response.ok) {
+            throw new Error(`Failed to delete tag: ${response.statusText}`);
+          }
+        } catch (syncError) {
+          console.error('Failed to delete from server:', syncError);
+          error.value = 'Failed to delete from server';
+          throw syncError;
+        }
       }
+      
+      await db.tags.delete(id);
+      await loadTags();
     } catch (e) {
-      error.value = e instanceof Error ? e.message : 'Failed to delete tag';
+      if (!error.value) {
+        error.value = e instanceof Error ? e.message : 'Failed to delete tag';
+      }
       console.error('Failed to delete tag:', e);
+      throw e;
     }
   }
 
@@ -162,7 +171,6 @@ export const useTagsStore = defineStore('tags', () => {
           playlists: playlistsStore.playlists,
           classes: classesStore.classes,
           tags: tags.value,
-          choreographies: songsStore.choreographies,
         }),
       });
 
