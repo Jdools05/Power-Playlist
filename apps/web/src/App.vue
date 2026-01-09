@@ -6,6 +6,7 @@
 -->
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore, useAuthStore } from './stores';
 import CompactNav from './components/CompactNav.vue';
 import PlaylistList from './components/PlaylistList.vue';
@@ -22,6 +23,10 @@ import ConflictResolutionModal from './components/ConflictResolutionModal.vue';
 import SyncStatus from './components/SyncStatus.vue';
 import type { Playlist, Song } from './types';
 
+// Router and route
+const router = useRouter();
+const route = useRoute();
+
 // Store instances
 const playlistsStore = usePlaylistsStore();
 const songsStore = useSongsStore();
@@ -29,41 +34,45 @@ const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
 const authStore = useAuthStore();
 
-// View state management
-type ViewState = 'list' | 'create-playlist' | 'edit-playlist' | 'playlist-detail' | 'add-song' | 'song-library' | 'edit-song' | 'manage-tags' | 'manage-classes' | 'settings';
-type MainSection = 'playlists' | 'songs' | 'tags' | 'classes' | 'settings';
-const currentView = ref<ViewState>('list');
-const currentSection = ref<MainSection>('playlists');
-
-// Currently selected/editing playlist
-const selectedPlaylist = ref<Playlist | null>(null);
-
-// Currently selected/editing song
-const selectedSong = ref<Song | null>(null);
-
 // Track if initial data has loaded
 const isInitialized = ref(false);
 
-// Compute title for the header
+// Currently selected/editing playlist (derived from route)
+const selectedPlaylist = computed(() => {
+  const id = route.params.id;
+  if (!id || Array.isArray(id)) return null;
+  const numId = parseInt(id, 10);
+  return playlistsStore.getPlaylistById(numId);
+});
+
+// Currently selected/editing song (derived from route)
+const selectedSong = computed(() => {
+  const id = route.params.id;
+  if (!id || Array.isArray(id)) return null;
+  const numId = parseInt(id, 10);
+  return songsStore.songs.find(s => s.id === numId);
+});
+
+// Compute title for the header based on route
 const headerTitle = computed(() => {
-  switch (currentView.value) {
-    case 'list':
+  switch (route.name) {
+    case 'playlists':
       return '🎵 Power Playlist';
-    case 'create-playlist':
+    case 'playlist-create':
       return 'New Playlist';
-    case 'edit-playlist':
+    case 'playlist-edit':
       return 'Edit Playlist';
     case 'playlist-detail':
       return selectedPlaylist.value?.name || 'Playlist Detail';
-    case 'add-song':
+    case 'song-create':
       return 'New Song';
-    case 'song-library':
+    case 'songs':
       return 'Song Library';
-    case 'edit-song':
+    case 'song-edit':
       return 'Edit Song';
-    case 'manage-tags':
+    case 'tags':
       return 'Manage Tags';
-    case 'manage-classes':
+    case 'classes':
       return 'Manage Classes';
     case 'settings':
       return 'Settings';
@@ -72,13 +81,9 @@ const headerTitle = computed(() => {
   }
 });
 
-// Compute current section based on view
-const activeSection = computed<MainSection>(() => {
-  if (currentView.value === 'manage-tags') return 'tags';
-  if (currentView.value === 'manage-classes') return 'classes';
-  if (['song-library', 'edit-song', 'add-song'].includes(currentView.value)) return 'songs';
-  if (currentView.value === 'settings') return 'settings';
-  return 'playlists';
+// Compute current section based on route meta
+const activeSection = computed(() => {
+  return route.meta.section as 'playlists' | 'songs' | 'tags' | 'classes' | 'settings' || 'playlists';
 });
 
 /**
@@ -106,90 +111,68 @@ onMounted(async () => {
  * Navigate to create playlist form.
  */
 function showCreatePlaylist() {
-  selectedPlaylist.value = null;
-  currentView.value = 'create-playlist';
+  router.push('/playlists/new');
 }
 
 /**
  * Navigate to edit playlist form.
  */
 function showEditPlaylist(playlist: Playlist) {
-  selectedPlaylist.value = playlist;
-  currentView.value = 'edit-playlist';
+  router.push(`/playlists/${playlist.id}/edit`);
 }
 
 /**
  * Navigate to playlist detail view.
  */
 function showPlaylistDetail(playlist: Playlist) {
-  selectedPlaylist.value = playlist;
-  currentView.value = 'playlist-detail';
+  router.push(`/playlists/${playlist.id}`);
 }
 
 /**
  * Navigate to add song form.
  */
 function showAddSong() {
-  currentView.value = 'add-song';
+  router.push('/songs/new');
 }
 
 /**
  * Navigate to edit song form.
  */
 function showEditSong(song: Song) {
-  selectedSong.value = song;
-  currentView.value = 'edit-song';
+  router.push(`/songs/${song.id}/edit`);
 }
 
 /**
  * Navigate to tag manager.
  */
 function showManageTags() {
-  currentView.value = 'manage-tags';
+  router.push('/tags');
 }
 
 /**
  * Handle navigation from header.
  */
-function handleNavigation(section: MainSection) {
-  currentSection.value = section;
-  selectedPlaylist.value = null;
-  selectedSong.value = null;
-  
-  if (section === 'playlists') {
-    currentView.value = 'list';
-  } else if (section === 'songs') {
-    currentView.value = 'song-library';
-  } else if (section === 'tags') {
-    currentView.value = 'manage-tags';
-  } else if (section === 'classes') {
-    currentView.value = 'manage-classes';
-  } else if (section === 'settings') {
-    currentView.value = 'settings';
-  }
+function handleNavigation(section: string) {
+  router.push(`/${section}`);
 }
 
 /**
  * Return to playlist list.
  */
 function backToList() {
-  selectedPlaylist.value = null;
-  currentView.value = 'list';
+  router.push('/playlists');
 }
 
 /**
  * Handle form saved - refresh and return to appropriate view.
  */
-function handlePlaylistSaved() {
-  if (currentView.value === 'edit-playlist' && selectedPlaylist.value?.id) {
+function handlePlaylistSaved(playlist?: Playlist) {
+  if (route.name === 'playlist-edit' && playlist?.id) {
     // After editing, return to detail view
-    const updated = playlistsStore.getPlaylistById(selectedPlaylist.value.id);
-    if (updated) {
-      selectedPlaylist.value = updated;
-      currentView.value = 'playlist-detail';
-    } else {
-      backToList();
-    }
+    router.push(`/playlists/${playlist.id}`);
+  } else if (playlist?.id) {
+    // After creating, go to detail view
+    router.push(`/playlists/${playlist.id}`);
   } else {
     backToList();
   }
@@ -199,30 +182,14 @@ function handlePlaylistSaved() {
  * Handle song saved - return to previous view.
  */
 function handleSongSaved() {
-  if (currentView.value === 'edit-song') {
-    // After editing, return to song library
-    currentView.value = 'song-library';
-  } else if (currentView.value === 'add-song') {
-    // After adding, return to song library
-    currentView.value = 'song-library';
-  } else if (selectedPlaylist.value) {
-    currentView.value = 'playlist-detail';
-  } else {
-    backToList();
-  }
+  router.push('/songs');
 }
 
 /**
  * Handle form cancel.
  */
 function handleCancel() {
-  if (currentView.value === 'edit-song') {
-    currentView.value = 'song-library';
-  } else if (selectedPlaylist.value && currentView.value !== 'create-playlist') {
-    currentView.value = 'playlist-detail';
-  } else {
-    backToList();
-  }
+  router.back();
 }
 </script>
 
@@ -246,7 +213,7 @@ function handleCancel() {
       </div>
 
       <!-- Playlist List View -->
-      <template v-else-if="currentView === 'list'">
+      <template v-else-if="route.name === 'playlists'">
         <div class="action-bar">
           <button class="btn btn-primary" @click="showCreatePlaylist">
             + New Playlist
@@ -259,7 +226,7 @@ function handleCancel() {
       </template>
 
       <!-- Create Playlist Form -->
-      <template v-else-if="currentView === 'create-playlist'">
+      <template v-else-if="route.name === 'playlist-create'">
         <PlaylistForm
           @saved="handlePlaylistSaved"
           @cancel="handleCancel"
@@ -267,7 +234,7 @@ function handleCancel() {
       </template>
 
       <!-- Edit Playlist Form -->
-      <template v-else-if="currentView === 'edit-playlist'">
+      <template v-else-if="route.name === 'playlist-edit'">
         <PlaylistForm
           :playlist="selectedPlaylist"
           @saved="handlePlaylistSaved"
@@ -276,7 +243,7 @@ function handleCancel() {
       </template>
 
       <!-- Playlist Detail View -->
-      <template v-else-if="currentView === 'playlist-detail' && selectedPlaylist">
+      <template v-else-if="route.name === 'playlist-detail' && selectedPlaylist">
         <PlaylistDetail
           :playlist="selectedPlaylist"
           @back="backToList"
@@ -285,7 +252,7 @@ function handleCancel() {
       </template>
 
       <!-- Add Song Form -->
-      <template v-else-if="currentView === 'add-song'">
+      <template v-else-if="route.name === 'song-create'">
         <SongForm
           @saved="handleSongSaved"
           @cancel="handleCancel"
@@ -293,7 +260,7 @@ function handleCancel() {
       </template>
 
       <!-- Song Library -->
-      <template v-else-if="currentView === 'song-library'">
+      <template v-else-if="route.name === 'songs'">
         <SongLibrary
           @edit="showEditSong"
           @add-song="showAddSong"
@@ -302,7 +269,7 @@ function handleCancel() {
       </template>
 
       <!-- Edit Song Form -->
-      <template v-else-if="currentView === 'edit-song' && selectedSong">
+      <template v-else-if="route.name === 'song-edit' && selectedSong">
         <SongEdit
           :song="selectedSong"
           @saved="handleSongSaved"
@@ -311,17 +278,17 @@ function handleCancel() {
       </template>
 
       <!-- Tag Manager -->
-      <template v-else-if="currentView === 'manage-tags'">
+      <template v-else-if="route.name === 'tags'">
         <TagManager />
       </template>
 
       <!-- Exercise Class Manager -->
-      <template v-else-if="currentView === 'manage-classes'">
+      <template v-else-if="route.name === 'classes'">
         <ExerciseClassManager />
       </template>
 
       <!-- Settings -->
-      <template v-else-if="currentView === 'settings'">
+      <template v-else-if="route.name === 'settings'">
         <Settings />
       </template>
     </main>
