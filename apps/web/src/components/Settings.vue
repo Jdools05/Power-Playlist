@@ -81,7 +81,6 @@ async function handleSync() {
 
 <template>
   <div class="settings-page">
-    <h2>Settings</h2>
 
     <div class="theme-settings setting-section">
       <h3>Theme</h3>
