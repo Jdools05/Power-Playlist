@@ -353,7 +353,7 @@ function handleCancel() {
   width: 100%;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1000px) {
   .app-main {
     padding-bottom: 60px; /* Add space for collapsed snackbar toggle button */
   }
