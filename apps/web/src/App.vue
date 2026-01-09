@@ -355,7 +355,12 @@ function handleCancel() {
 
 @media (max-width: 1000px) {
   .app-main {
-    padding-bottom: 60px; /* Add space for collapsed snackbar toggle button */
+    padding-top: 1rem;
+    padding-bottom: 36px;
+  }
+
+  :global(body.nav-expanded) .app-main {
+    padding-bottom: 229px;
   }
 }
 
@@ -418,6 +423,12 @@ function handleCancel() {
   margin: 0 auto;
   max-width: 800px;
   width: 100%;
+}
+
+@media (max-width: 1000px) {
+  .app-footer {
+    margin-bottom: 36px;
+  }
 }
 
 .app-footer p {

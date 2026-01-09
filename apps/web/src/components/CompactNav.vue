@@ -5,7 +5,7 @@
   Shows minimal navigation with back button.
 -->
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { useSongsStore, usePlaylistsStore, useAuthStore } from '../stores';
 
 const emit = defineEmits<{
@@ -26,6 +26,14 @@ const isExpanded = ref(false);
 function toggleExpanded() {
   isExpanded.value = !isExpanded.value;
 }
+
+watch(isExpanded, (expanded) => {
+  if (expanded) {
+    document.body.classList.add('nav-expanded');
+  } else {
+    document.body.classList.remove('nav-expanded');
+  }
+});
 </script>
 
 <template>
