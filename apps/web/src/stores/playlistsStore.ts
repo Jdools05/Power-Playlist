@@ -283,6 +283,13 @@ export const usePlaylistsStore = defineStore('playlists', () => {
       return;
     }
 
+    const songsStore = useSongsStore();
+    const song = songsStore.getSongById(songId);
+    if (!song || song.deletedAt) {
+      error.value = 'Song not found or has been deleted';
+      return;
+    }
+
     // Avoid duplicates
     if (playlist.songIds.includes(songId)) {
       return;
@@ -303,8 +310,14 @@ export const usePlaylistsStore = defineStore('playlists', () => {
       return;
     }
 
+    const songsStore = useSongsStore();
+    const validSongIds = songIds.filter(id => {
+      const song = songsStore.getSongById(id);
+      return song && !song.deletedAt;
+    });
+
     const existingIds = new Set(playlist.songIds);
-    const newSongIds = songIds.filter(id => !existingIds.has(id));
+    const newSongIds = validSongIds.filter(id => !existingIds.has(id));
     
     if (newSongIds.length === 0) {
       return;
@@ -354,7 +367,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     const songsStore = useSongsStore();
     return playlist.songIds
       .map(id => songsStore.getSongById(id))
-      .filter((song): song is Song => song !== undefined);
+      .filter((song): song is Song => song !== undefined && !song.deletedAt);
   }
 
   /**

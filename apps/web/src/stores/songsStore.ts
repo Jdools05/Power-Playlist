@@ -26,7 +26,8 @@ export const useSongsStore = defineStore('songs', () => {
     isLoading.value = true;
     error.value = null;
     try {
-      songs.value = await db.songs.toArray();
+      const allSongs = await db.songs.toArray();
+      songs.value = allSongs.filter(s => !s.deletedAt);
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Failed to load songs';
       console.error('Failed to load songs:', e);
@@ -146,8 +147,21 @@ export const useSongsStore = defineStore('songs', () => {
         }
       }
       
-      await db.songs.delete(id);
+      const now = new Date();
+      await db.songs.update(id, { deletedAt: now });
       await loadSongs();
+      
+      const { usePlaylistsStore } = await import('./playlistsStore');
+      const playlistsStore = usePlaylistsStore();
+      const affectedPlaylists = playlistsStore.playlists.filter(p => 
+        p.songIds.includes(id)
+      );
+      
+      for (const playlist of affectedPlaylists) {
+        await playlistsStore.updatePlaylist(playlist.id!, {
+          songIds: playlist.songIds.filter(songId => songId !== id)
+        });
+      }
     } catch (e) {
       if (!error.value) {
         error.value = e instanceof Error ? e.message : 'Failed to delete song';

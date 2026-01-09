@@ -11,6 +11,11 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
     }
     const playlists = await prisma.playlist.findMany({
         where: { userId: request.session.user.id, deletedAt: null },
+        include: {
+          songs: {
+            where: { deletedAt: null }
+          }
+        }
     });
     return playlists.map(toSharedPlaylist);
   });
@@ -20,6 +25,11 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
     }
     const playlist = await prisma.playlist.findFirst({
         where: { id: +req.params.id, userId: req.session.user.id, deletedAt: null },
+        include: {
+          songs: {
+            where: { deletedAt: null }
+          }
+        }
     });
     if (!playlist) {
       return reply.status(404).send({ message: 'Playlist not found' });
@@ -31,15 +41,26 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
       return reply.status(401).send({ message: 'Unauthorized' });
     }
     const { songIds, ...rest } = req.body;
+    const validSongIds = songIds && songIds.length > 0
+      ? (await prisma.song.findMany({
+          where: { id: { in: songIds }, userId: req.session.user.id, deletedAt: null },
+          select: { id: true }
+        })).map(s => s.id)
+      : [];
     const newPlaylist = await prisma.playlist.create({
         data: {
             ...rest,
-            songIds: songIds || [],
+            songIds: validSongIds,
             userId: req.session.user.id,
-            songs: {
-                connect: (songIds || []).map(id => ({ id }))
-            }
+            songs: validSongIds.length > 0 ? {
+                connect: validSongIds.map(id => ({ id }))
+            } : undefined
         },
+        include: {
+          songs: {
+            where: { deletedAt: null }
+          }
+        }
     });
     return toSharedPlaylist(newPlaylist);
   });
@@ -83,18 +104,34 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
     }
 
     const { songIds, ...otherUpdates } = patch;
+    
+    let validSongIds = songIds;
+    if (songIds !== undefined && songIds.length > 0) {
+      validSongIds = (await prisma.song.findMany({
+        where: { id: { in: songIds }, userId: req.session.user.id, deletedAt: null },
+        select: { id: true }
+      })).map(s => s.id);
+    } else if (songIds !== undefined) {
+      validSongIds = [];
+    }
+    
     const updatedPlaylist = await prisma.playlist.update({
       where: { id: playlistId },
       data: {
         ...otherUpdates,
         updatedAt: new Date(),
-        ...(songIds !== undefined && {
-          songIds: songIds,
+        ...(songIds !== undefined && validSongIds !== undefined && {
+          songIds: validSongIds,
           songs: {
-            set: songIds.map(id => ({ id }))
+            set: validSongIds.map(id => ({ id }))
           }
         })
       },
+      include: {
+        songs: {
+          where: { deletedAt: null }
+        }
+      }
     });
 
     return reply.status(200).send({
