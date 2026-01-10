@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { prisma } from '../db.js';
 import { toSharedSong, toSharedPlaylist, toSharedClass, toSharedTag } from '../adapters.js';
 import { Song, Playlist, ExerciseClass, Tag } from '@power-playlist/shared';
+import { Prisma } from '@prisma/client';
 
 export function registerSyncRoutes(fastify: FastifyInstance, options: any, done: () => void) {
     fastify.get('/data', async (request, reply) => {
@@ -47,7 +48,7 @@ export function registerSyncRoutes(fastify: FastifyInstance, options: any, done:
         };
 
         try {
-            await prisma.$transaction(async (tx) => {
+            await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
                 // Upsert classes
                 for (const exClass of classes) {
                     await tx.exerciseClass.upsert({
@@ -73,27 +74,27 @@ export function registerSyncRoutes(fastify: FastifyInstance, options: any, done:
                     const existingClassIds = classIds.length > 0 
                         ? (await tx.exerciseClass.findMany({ 
                             where: { id: { in: classIds }, userId, deletedAt: null } 
-                        })).map(c => c.id)
+                        })).map((c: { id: number }) => c.id)
                         : [];
                     
                     const existingTagIds = tagIds.length > 0
                         ? (await tx.tag.findMany({ 
                             where: { id: { in: tagIds }, userId, deletedAt: null } 
-                        })).map(t => t.id)
+                        })).map((t: { id: number }) => t.id)
                         : [];
                     
                     await tx.song.upsert({
                         where: { id: song.id || -1 },
                         update: { 
                             ...songData,
-                            classes: { set: existingClassIds.map(id => ({ id })) },
-                            tags: { set: existingTagIds.map(id => ({ id })) }
+                            classes: { set: existingClassIds.map((id: number) => ({ id })) },
+                            tags: { set: existingTagIds.map((id: number) => ({ id })) }
                         },
                         create: {
                             ...songData,
                             userId,
-                            classes: existingClassIds.length > 0 ? { connect: existingClassIds.map(id => ({ id })) } : undefined,
-                            tags: existingTagIds.length > 0 ? { connect: existingTagIds.map(id => ({ id })) } : undefined
+                            classes: existingClassIds.length > 0 ? { connect: existingClassIds.map((id: number) => ({ id })) } : undefined,
+                            tags: existingTagIds.length > 0 ? { connect: existingTagIds.map((id: number) => ({ id })) } : undefined
                         }
                     });
                 }
@@ -105,7 +106,7 @@ export function registerSyncRoutes(fastify: FastifyInstance, options: any, done:
                     const existingSongIds = songIds.length > 0
                         ? (await tx.song.findMany({ 
                             where: { id: { in: songIds }, userId, deletedAt: null } 
-                        })).map(s => s.id)
+                        })).map((s: { id: number }) => s.id)
                         : [];
                     
                     const orderedSongIds = songIds.filter(id => existingSongIds.includes(id));
@@ -115,13 +116,13 @@ export function registerSyncRoutes(fastify: FastifyInstance, options: any, done:
                         update: { 
                             ...playlistData,
                             songIds: orderedSongIds,
-                            songs: { set: existingSongIds.map(id => ({ id })) }
+                            songs: { set: existingSongIds.map((id: number) => ({ id })) }
                         },
                         create: {
                             ...playlistData,
                             songIds: orderedSongIds,
                             userId,
-                            songs: existingSongIds.length > 0 ? { connect: existingSongIds.map(id => ({ id })) } : undefined
+                            songs: existingSongIds.length > 0 ? { connect: existingSongIds.map((id: number) => ({ id })) } : undefined
                         }
                     });
                 }

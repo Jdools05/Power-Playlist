@@ -14,7 +14,7 @@ if (!connectionString) {
   throw new Error('DATABASE_URL is not set')
 }
 
-const url = new URL(connectionString)
+const url: URL = new URL(connectionString)
 
 const pool = new pg.Pool({ 
   user: url.username,
