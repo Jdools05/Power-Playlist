@@ -110,7 +110,7 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
       validSongIds = (await prisma.song.findMany({
         where: { id: { in: songIds }, userId: req.session.user.id, deletedAt: null },
         select: { id: true }
-      })).map(s => s.id);
+      })).map((s: { id: number }) => s.id);
     } else if (songIds !== undefined) {
       validSongIds = [];
     }
