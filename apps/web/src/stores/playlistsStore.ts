@@ -344,6 +344,29 @@ export const usePlaylistsStore = defineStore('playlists', () => {
   }
 
   /**
+   * Remove multiple songs from a playlist in a single transaction.
+   */
+  async function removeSongsFromPlaylist(playlistId: number, songIds: number[]): Promise<void> {
+    const playlist = playlists.value.find(p => p.id === playlistId);
+    if (!playlist) {
+      error.value = 'Playlist not found';
+      return;
+    }
+
+    const idsToRemove = new Set(songIds);
+    const newSongIds = playlist.songIds.filter(id => !idsToRemove.has(id));
+    
+    // Only update if there are actual changes
+    if (newSongIds.length === playlist.songIds.length) {
+      return;
+    }
+
+    await updatePlaylist(playlistId, {
+      songIds: newSongIds,
+    });
+  }
+
+  /**
    * Reorder songs in a playlist.
    */
   async function reorderPlaylistSongs(playlistId: number, newSongIds: number[]): Promise<void> {
@@ -474,6 +497,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     addSongToPlaylist,
     addSongsToPlaylist,
     removeSongFromPlaylist,
+    removeSongsFromPlaylist,
     reorderPlaylistSongs,
     resolveConflictKeepLocal,
     resolveConflictUseServer,
