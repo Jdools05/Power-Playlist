@@ -52,11 +52,11 @@ watch(
  * Handle song reordering.
  */
 async function onDragEnd() {
-  isDragging.value = false;
   if (props.playlist.id) {
     const newSongIds = draggableSongs.value.map(s => s.id!);
     await playlistsStore.reorderPlaylistSongs(props.playlist.id, newSongIds);
   }
+  isDragging.value = false;
 }
 
 function onDragStart() {
@@ -101,7 +101,7 @@ const selectAll = computed({
 const availableSongs = computed(() => {
   const songIdsInPlaylist = new Set(playlistSongs.value.map(s => s.id));
   return songsStore.songs.filter(
-    song => song.id && !songIdsInPlaylist.has(song.id)
+    song => song.id && !songIdsInPlaylist.has(song.id) && !song.deletedAt
   );
 });
 
@@ -171,9 +171,7 @@ async function removeFromPlaylist(songId: number) {
  */
 async function removeSelectedFromPlaylist() {
   if (props.playlist.id && selectedSongs.value.length > 0) {
-    for (const songId of selectedSongs.value) {
-      await playlistsStore.removeSongFromPlaylist(props.playlist.id, songId);
-    }
+    await playlistsStore.removeSongsFromPlaylist(props.playlist.id, selectedSongs.value);
     selectedSongs.value = [];
   }
 }
@@ -495,8 +493,21 @@ defineExpose({
 }
 
 .song-item.selected {
-  background-color: var(--color-primary-soft);
-  border: 1px solid var(--color-primary);
+  background-color: var(--color-primary);
+  border: 3px solid var(--color-primary-hover);
+}
+
+.song-item.selected .song-name {
+  color: var(--color-text-inverted);
+  font-weight: 600;
+}
+
+.song-item.selected .song-meta {
+  color: var(--color-text-inverted);
+}
+
+.song-item.selected .song-number {
+  color: var(--color-text-inverted);
 }
 
 .handle {
@@ -677,6 +688,43 @@ defineExpose({
 
 .song-list.available .song-item:hover {
   border-color: var(--color-primary);
+}
+
+.song-list.available .song-item.selected {
+  background-color: var(--color-primary);
+  border: 3px solid var(--color-primary-hover);
+}
+
+.song-list.available .song-item.selected .song-name {
+  color: var(--color-text-inverted);
+  font-weight: 600;
+}
+
+.song-list.available .song-item.selected .song-meta {
+  color: var(--color-text-inverted);
+}
+
+.song-list.available .song-item.selected .song-meta span {
+  color: var(--color-text-inverted);
+}
+
+/* Dark mode override for selected items - more subtle */
+html.dark .song-list.available .song-item.selected {
+  background-color: rgba(52, 152, 219, 0.3);
+  border: 3px solid var(--color-primary);
+}
+
+html.dark .song-list.available .song-item.selected .song-name {
+  color: var(--color-heading);
+  font-weight: 600;
+}
+
+html.dark .song-list.available .song-item.selected .song-meta {
+  color: var(--color-text);
+}
+
+html.dark .song-list.available .song-item.selected .song-meta span {
+  color: var(--color-text);
 }
 
 .song-list.available .song-info {

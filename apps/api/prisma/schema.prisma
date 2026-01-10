@@ -81,6 +81,7 @@ model Playlist {
   id          Int       @id @default(autoincrement())
   name        String
   description String?
+  songIds     Int[]     @default([])
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?

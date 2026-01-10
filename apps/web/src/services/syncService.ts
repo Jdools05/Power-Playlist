@@ -171,8 +171,7 @@ export async function syncPatches(): Promise<SyncResult> {
       if (result.success && result.data) {
         await removePatch(queuedPatch.id!);
         
-        await db.playlists.put({
-          ...result.data,
+        await db.playlists.update(queuedPatch.entityId, {
           createdAt: new Date(result.data.createdAt),
           updatedAt: new Date(result.data.updatedAt),
         });
