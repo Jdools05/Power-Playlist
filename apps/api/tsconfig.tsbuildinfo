@@ -1,0 +1,1 @@
+{"root":["./src/adapters.ts","./src/auth.ts","./src/db.ts","./src/server.ts","./src/routes/classes.ts","./src/routes/playlists.ts","./src/routes/songs.ts","./src/routes/sync.ts","./src/routes/tags.ts","./src/types/fastify-oauth2.d.ts"],"version":"5.9.3"}

@@ -27,7 +27,7 @@ export const toSharedPlaylist = (
   const activeSongIds = playlist.songs
     ? playlist.songs.filter(s => !s.deletedAt).map(s => s.id)
     : playlist.songIds.filter((id: number) => 
-        !playlist.songs || playlist.songs.every(s => s.id !== id || !s.deletedAt)
+        !playlist.songs || playlist.songs.every((s: PrismaSong) => s.id !== id || !s.deletedAt)
       );
   
   return {
@@ -42,8 +42,8 @@ export const toSharedSong = (
   song: PrismaSong & { classes: PrismaExerciseClass[]; tags: PrismaTag[] }
 ): Song => ({
   ...song,
-  classIds: song.classes.map((c) => c.id),
-  tagIds: song.tags.map((t) => t.id),
+  classIds: song.classes.map((c: PrismaExerciseClass) => c.id),
+  tagIds: song.tags.map((t: PrismaTag) => t.id),
   spotifyId: song.spotifyId ?? undefined,
   usesWeights: song.usesWeights ?? undefined,
   weightCategory: song.weightCategory as WeightCategory,
