@@ -187,13 +187,10 @@ export const usePlaylistsStore = defineStore('playlists', () => {
           const result = await syncService.sendPlaylistPatch(id, updates, now);
           
           if (result.success && result.data) {
-            // Update with server response
-            await db.playlists.put({
-              ...result.data,
+            await db.playlists.update(id, {
               createdAt: new Date(result.data.createdAt),
               updatedAt: new Date(result.data.updatedAt),
             });
-            await loadPlaylists();
             syncStatusStore.endSync(true);
           } else if (result.conflict) {
             const existingPatches = await syncService.getQueuedPatches('playlist', id);
@@ -286,6 +283,13 @@ export const usePlaylistsStore = defineStore('playlists', () => {
       return;
     }
 
+    const songsStore = useSongsStore();
+    const song = songsStore.getSongById(songId);
+    if (!song || song.deletedAt) {
+      error.value = 'Song not found or has been deleted';
+      return;
+    }
+
     // Avoid duplicates
     if (playlist.songIds.includes(songId)) {
       return;
@@ -306,8 +310,14 @@ export const usePlaylistsStore = defineStore('playlists', () => {
       return;
     }
 
+    const songsStore = useSongsStore();
+    const validSongIds = songIds.filter(id => {
+      const song = songsStore.getSongById(id);
+      return song && !song.deletedAt;
+    });
+
     const existingIds = new Set(playlist.songIds);
-    const newSongIds = songIds.filter(id => !existingIds.has(id));
+    const newSongIds = validSongIds.filter(id => !existingIds.has(id));
     
     if (newSongIds.length === 0) {
       return;
@@ -330,6 +340,29 @@ export const usePlaylistsStore = defineStore('playlists', () => {
 
     await updatePlaylist(playlistId, {
       songIds: playlist.songIds.filter(id => id !== songId),
+    });
+  }
+
+  /**
+   * Remove multiple songs from a playlist in a single transaction.
+   */
+  async function removeSongsFromPlaylist(playlistId: number, songIds: number[]): Promise<void> {
+    const playlist = playlists.value.find(p => p.id === playlistId);
+    if (!playlist) {
+      error.value = 'Playlist not found';
+      return;
+    }
+
+    const idsToRemove = new Set(songIds);
+    const newSongIds = playlist.songIds.filter(id => !idsToRemove.has(id));
+    
+    // Only update if there are actual changes
+    if (newSongIds.length === playlist.songIds.length) {
+      return;
+    }
+
+    await updatePlaylist(playlistId, {
+      songIds: newSongIds,
     });
   }
 
@@ -357,7 +390,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     const songsStore = useSongsStore();
     return playlist.songIds
       .map(id => songsStore.getSongById(id))
-      .filter((song): song is Song => song !== undefined);
+      .filter((song): song is Song => song !== undefined && !song.deletedAt);
   }
 
   /**
@@ -464,6 +497,7 @@ export const usePlaylistsStore = defineStore('playlists', () => {
     addSongToPlaylist,
     addSongsToPlaylist,
     removeSongFromPlaylist,
+    removeSongsFromPlaylist,
     reorderPlaylistSongs,
     resolveConflictKeepLocal,
     resolveConflictUseServer,

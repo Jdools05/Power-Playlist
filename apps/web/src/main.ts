@@ -11,6 +11,7 @@ import './style.css';
 import App from './App.vue';
 import { initializeDatabase } from './db';
 import { useThemeStore } from './stores'; // Import from barrel file
+import router from './router';
 
 // Create Vue app instance
 const app = createApp(App);
@@ -18,6 +19,9 @@ const app = createApp(App);
 // Install Pinia for state management
 const pinia = createPinia();
 app.use(pinia);
+
+// Install Vue Router
+app.use(router);
 
 // Initialize theme immediately after Pinia is installed
 const themeStore = useThemeStore();

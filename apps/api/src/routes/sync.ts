@@ -13,7 +13,14 @@ export function registerSyncRoutes(fastify: FastifyInstance, options: any, done:
 
         const [songs, playlists, classes, tags] = await Promise.all([
             prisma.song.findMany({ where: { userId, deletedAt: null }, include: { classes: true, tags: true } }),
-            prisma.playlist.findMany({ where: { userId, deletedAt: null }, include: { songs: true } }),
+            prisma.playlist.findMany({ 
+                where: { userId, deletedAt: null },
+                include: {
+                    songs: {
+                        where: { deletedAt: null }
+                    }
+                }
+            }),
             prisma.exerciseClass.findMany({ where: { userId, deletedAt: null } }),
             prisma.tag.findMany({ where: { userId, deletedAt: null } })
         ]);
@@ -101,14 +108,18 @@ export function registerSyncRoutes(fastify: FastifyInstance, options: any, done:
                         })).map(s => s.id)
                         : [];
                     
+                    const orderedSongIds = songIds.filter(id => existingSongIds.includes(id));
+                    
                     await tx.playlist.upsert({
                         where: { id: playlist.id || -1 },
                         update: { 
                             ...playlistData,
+                            songIds: orderedSongIds,
                             songs: { set: existingSongIds.map(id => ({ id })) }
                         },
                         create: {
                             ...playlistData,
+                            songIds: orderedSongIds,
                             userId,
                             songs: existingSongIds.length > 0 ? { connect: existingSongIds.map(id => ({ id })) } : undefined
                         }

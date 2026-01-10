@@ -17,7 +17,7 @@ const props = defineProps<{
 
 // Events emitted to parent
 const emit = defineEmits<{
-  (e: 'saved'): void;
+  (e: 'saved', playlist?: Playlist): void;
   (e: 'cancel'): void;
 }>();
 
@@ -70,22 +70,28 @@ async function handleSubmit() {
   isSubmitting.value = true;
 
   try {
+    let savedPlaylist: Playlist | undefined;
+    
     if (isEditMode.value && props.playlist?.id) {
       // Update existing playlist
       await playlistsStore.updatePlaylist(props.playlist.id, {
         name: name.value.trim(),
         description: description.value.trim() || undefined,
       });
+      savedPlaylist = playlistsStore.getPlaylistById(props.playlist.id);
     } else {
       // Create new playlist
-      await playlistsStore.addPlaylist({
+      const playlistId = await playlistsStore.addPlaylist({
         name: name.value.trim(),
         description: description.value.trim() || undefined,
         songIds: [],
       });
+      if (playlistId) {
+        savedPlaylist = playlistsStore.getPlaylistById(playlistId);
+      }
     }
 
-    emit('saved');
+    emit('saved', savedPlaylist);
     resetForm();
   } catch (error) {
     console.error('Failed to save playlist:', error);
