@@ -319,14 +319,14 @@ function handleCancel() {
 <style scoped>
 .song-edit {
   padding: 1rem;
-  background: #fff;
+  background: var(--color-bg);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 h2 {
   margin: 0 0 1.5rem;
-  color: #2c3e50;
+  color: var(--color-text);
 }
 
 .form-group {
@@ -337,36 +337,36 @@ label {
   display: block;
   margin-bottom: 0.5rem;
   font-weight: 500;
-  color: #555;
+  color: var(--color-text);
 }
 
 input {
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid #ddd;
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   font-size: 1rem;
-  background: #fff;
-  color: #2c3e50;
+  background: var(--color-bg);
+  color: var(--color-text);
   transition: border-color 0.2s, box-shadow 0.2s;
-  box-sizing: border-box; /* Fix for overflow issue */
+  box-sizing: border-box;
 }
 
 input:focus {
   outline: none;
-  border-color: #3498db;
+  border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
 }
 
 input:disabled {
-  background: #f5f5f5;
+  background: var(--color-secondary);
   cursor: not-allowed;
 }
 
 .hint {
   display: block;
   margin-top: 0.25rem;
-  color: #888;
+  color: var(--color-text-light);
   font-size: 0.85rem;
 }
 
@@ -388,7 +388,7 @@ input:disabled {
 }
 
 .duration-field span {
-  color: #666;
+  color: var(--color-text-light);
 }
 
 /* Checkbox & Radio */
@@ -400,13 +400,13 @@ input:disabled {
 
 .checkbox-group input, .radio-group input {
   width: auto;
-  accent-color: #3498db;
+  accent-color: var(--color-primary);
 }
 
 .checkbox-group label, .radio-option label {
   margin: 0;
   font-weight: 400;
-  color: #2c3e50;
+  color: var(--color-text);
 }
 
 .radio-group {
@@ -424,23 +424,23 @@ input:disabled {
 
 .chip {
   padding: 0.5rem 1rem;
-  background: #e9ecef;
+  background: var(--color-secondary);
   border: 2px solid transparent;
   border-radius: 20px;
   font-size: 0.9rem;
-  color: #2c3e50;
+  color: var(--color-text);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .chip:hover:not(:disabled) {
-  background: #dee2e6;
+  background: var(--color-secondary-hover);
 }
 
 .chip.selected {
-  background: #3498db;
-  color: white;
-  border-color: #2980b9;
+  background: var(--color-primary);
+  color: var(--color-text-inverted);
+  border-color: var(--color-primary-hover);
 }
 
 .chip:disabled {
@@ -472,20 +472,20 @@ input:disabled {
 }
 
 .btn-primary {
-  background: #3498db;
-  color: white;
+  background: var(--color-primary);
+  color: var(--color-text-inverted);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #2980b9;
+  background: var(--color-primary-hover);
 }
 
 .btn-secondary {
-  background: #e9ecef;
-  color: #495057;
+  background: var(--color-secondary);
+  color: var(--color-text);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #dee2e6;
+  background: var(--color-secondary-hover);
 }
 </style>

@@ -42,6 +42,7 @@ const selectedPlaylist = computed(() => {
   const id = route.params.id;
   if (!id || Array.isArray(id)) return null;
   const numId = parseInt(id, 10);
+  if (isNaN(numId)) return null;
   return playlistsStore.getPlaylistById(numId);
 });
 
@@ -50,6 +51,7 @@ const selectedSong = computed(() => {
   const id = route.params.id;
   if (!id || Array.isArray(id)) return null;
   const numId = parseInt(id, 10);
+  if (isNaN(numId)) return null;
   return songsStore.songs.find(s => s.id === numId);
 });
 
@@ -118,6 +120,10 @@ function showCreatePlaylist() {
  * Navigate to edit playlist form.
  */
 function showEditPlaylist(playlist: Playlist) {
+  if (!playlist.id) {
+    console.error('Cannot edit playlist without ID');
+    return;
+  }
   router.push(`/playlists/${playlist.id}/edit`);
 }
 
@@ -125,6 +131,10 @@ function showEditPlaylist(playlist: Playlist) {
  * Navigate to playlist detail view.
  */
 function showPlaylistDetail(playlist: Playlist) {
+  if (!playlist.id) {
+    console.error('Cannot navigate to playlist without ID');
+    return;
+  }
   router.push(`/playlists/${playlist.id}`);
 }
 
@@ -139,6 +149,10 @@ function showAddSong() {
  * Navigate to edit song form.
  */
 function showEditSong(song: Song) {
+  if (!song.id) {
+    console.error('Cannot edit song without ID');
+    return;
+  }
   router.push(`/songs/${song.id}/edit`);
 }
 
@@ -236,19 +250,27 @@ function handleCancel() {
       <!-- Edit Playlist Form -->
       <template v-else-if="route.name === 'playlist-edit'">
         <PlaylistForm
+          v-if="selectedPlaylist || !route.params.id"
           :playlist="selectedPlaylist"
           @saved="handlePlaylistSaved"
           @cancel="handleCancel"
         />
+        <div v-else class="loading-screen">
+          <p>Loading playlist...</p>
+        </div>
       </template>
 
       <!-- Playlist Detail View -->
-      <template v-else-if="route.name === 'playlist-detail' && selectedPlaylist">
+      <template v-else-if="route.name === 'playlist-detail'">
         <PlaylistDetail
+          v-if="selectedPlaylist"
           :playlist="selectedPlaylist"
           @back="backToList"
           @add-song="showAddSong"
         />
+        <div v-else class="loading-screen">
+          <p>Playlist not found</p>
+        </div>
       </template>
 
       <!-- Add Song Form -->
@@ -269,12 +291,16 @@ function handleCancel() {
       </template>
 
       <!-- Edit Song Form -->
-      <template v-else-if="route.name === 'song-edit' && selectedSong">
+      <template v-else-if="route.name === 'song-edit'">
         <SongEdit
+          v-if="selectedSong || !route.params.id"
           :song="selectedSong"
           @saved="handleSongSaved"
           @cancel="handleCancel"
         />
+        <div v-else class="loading-screen">
+          <p>Loading song...</p>
+        </div>
       </template>
 
       <!-- Tag Manager -->
