@@ -171,9 +171,7 @@ async function removeFromPlaylist(songId: number) {
  */
 async function removeSelectedFromPlaylist() {
   if (props.playlist.id && selectedSongs.value.length > 0) {
-    for (const songId of selectedSongs.value) {
-      await playlistsStore.removeSongFromPlaylist(props.playlist.id, songId);
-    }
+    await playlistsStore.removeSongsFromPlaylist(props.playlist.id, selectedSongs.value);
     selectedSongs.value = [];
   }
 }
