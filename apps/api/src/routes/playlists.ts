@@ -45,7 +45,7 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
       ? (await prisma.song.findMany({
           where: { id: { in: songIds }, userId: req.session.user.id, deletedAt: null },
           select: { id: true }
-        })).map(s => s.id)
+        })).map((s: { id: number }) => s.id)
       : [];
     const newPlaylist = await prisma.playlist.create({
         data: {
@@ -53,7 +53,7 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
             songIds: validSongIds,
             userId: req.session.user.id,
             songs: validSongIds.length > 0 ? {
-                connect: validSongIds.map(id => ({ id }))
+                connect: validSongIds.map((id: number) => ({ id }))
             } : undefined
         },
         include: {
@@ -87,7 +87,7 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
     const isAdditiveSongChange = patch.songIds !== undefined && 
       Array.isArray(patch.songIds) &&
       patch.songIds.length > currentPlaylist.songIds.length &&
-      currentPlaylist.songIds.every(id => patch.songIds!.includes(id));
+      currentPlaylist.songIds.every((id: number) => patch.songIds!.includes(id));
 
     if (clientTime < serverTime && !isAdditiveSongChange) {
       return reply.status(409).send({
@@ -110,7 +110,7 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
       validSongIds = (await prisma.song.findMany({
         where: { id: { in: songIds }, userId: req.session.user.id, deletedAt: null },
         select: { id: true }
-      })).map(s => s.id);
+      })).map((s: { id: number }) => s.id);
     } else if (songIds !== undefined) {
       validSongIds = [];
     }
