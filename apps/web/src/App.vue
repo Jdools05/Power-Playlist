@@ -293,7 +293,7 @@ function handleCancel() {
       <!-- Edit Song Form -->
       <template v-else-if="route.name === 'song-edit'">
         <SongEdit
-          v-if="selectedSong || !route.params.id"
+          v-if="selectedSong"
           :song="selectedSong"
           @saved="handleSongSaved"
           @cancel="handleCancel"
