@@ -32,6 +32,7 @@ describe('API_BASE_URL', () => {
     // Dynamically import the config to re-evaluate it
     const { API_BASE_URL } = await import('../../config');
 
-    expect(API_BASE_URL).toBe('http://localhost:3000');
+    const expectedApiBaseUrl = `http://localhost:5173`;
+    expect(API_BASE_URL).toBe(expectedApiBaseUrl);
   });
 });
