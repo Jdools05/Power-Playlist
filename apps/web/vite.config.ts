@@ -6,18 +6,41 @@ export default defineConfig({
   plugins: [
     vue(),
     VitePWA({
+      registerType: 'autoUpdate',
+
+      includeAssets: [
+        'favicon.svg',
+        'favicon.ico',
+        'robots.txt',
+      ],
+
       workbox: {
-        navigateFallbackDenylist: [/^\/api\//]
+        // 🚫 Do not let the SPA fallback intercept API routes
+        navigateFallbackDenylist: [/^\/api\//],
+
+        // ✅ Force new SW to activate immediately
+        skipWaiting: true,
+        clientsClaim: true,
+
+        // ✅ Prevent index.html from being cached forever
+        runtimeCaching: [
+          {
+            urlPattern: ({ request }) => request.mode === 'navigate',
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'html-cache',
+            },
+          },
+        ],
       },
-      registerType: 'autoUpdate', // automatically update service worker
-      includeAssets: ['favicon.svg', 'favicon.ico', 'robots.txt'], // optional assets
+
       manifest: {
-        name: 'Power Playlist',           // full name of your app
-        short_name: 'PowerPlaylist',      // short name for home screen
+        name: 'Power Playlist',
+        short_name: 'PowerPlaylist',
         description: 'Offline-first playlist manager for exercise classes',
-        theme_color: '#ffffff',           // your app theme color
-        background_color: '#ffffff',      // background for splash screen
-        display: 'standalone',            // makes it feel like a native app
+        theme_color: '#ffffff',
+        background_color: '#ffffff',
+        display: 'standalone',
         icons: [
           {
             src: 'pwa-192x192.png',
@@ -57,10 +80,11 @@ export default defineConfig({
       },
     }),
   ],
+
   server: {
     host: true,
     allowedHosts: ['dev-ubuntu.taile4e2f7.ts.net'],
   },
+
   envDir: '../../',
 })
-
