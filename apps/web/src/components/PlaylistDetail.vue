@@ -5,10 +5,10 @@
   Allows adding/removing songs from the playlist.
 -->
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
 import draggable from 'vuedraggable';
 import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore } from '../stores';
-import type { Playlist, Song, Tag, WeightCategory } from '@power-playlist/shared';
+import type { Playlist, Song, Tag } from '@power-playlist/shared';
 import SongFilter from './SongFilter.vue';
 
 // Props
@@ -29,9 +29,99 @@ const tagsStore = useTagsStore();
 
 const selectedSongs = ref<number[]>([]);
 
+// Screen width tracking
+const isWideScreen = ref(false);
+let mediaQueryList: MediaQueryList | null = null;
+
+const handleResize = (event: MediaQueryListEvent) => {
+  isWideScreen.value = event.matches;
+};
+
+onMounted(() => {
+  mediaQueryList = window.matchMedia('(min-width: 1000px)');
+  isWideScreen.value = mediaQueryList.matches;
+  mediaQueryList.addEventListener('change', handleResize);
+});
+
+onUnmounted(() => {
+  if (mediaQueryList) {
+    mediaQueryList.removeEventListener('change', handleResize);
+  }
+});
+
+
 // Get songs in this playlist
 const playlistSongs = computed(() => {
   return playlistsStore.getPlaylistSongs(props.playlist.id!);
+});
+
+const playlistStats = computed(() => {
+  const songs = playlistSongs.value;
+  if (songs.length === 0) {
+    return {
+      majorityClass: 'N/A',
+      tagUsage: [],
+    };
+  }
+
+  // Calculate majority class
+  const classCounts: Record<number, number> = {};
+  let maxClassCount = 0;
+  let majorityClassId: number | null = null;
+
+  songs.forEach(song => {
+    song.classIds.forEach(classId => {
+      classCounts[classId] = (classCounts[classId] || 0) + 1;
+      if (classCounts[classId] > maxClassCount) {
+        maxClassCount = classCounts[classId];
+        majorityClassId = classId;
+      }
+    });
+  });
+
+  const majorityClass = majorityClassId
+    ? classesStore.getClassById(majorityClassId)?.name || 'Unknown'
+    : 'N/A';
+
+  // Calculate tag usage
+  const tagCounts: Record<number, number> = {};
+  songs.forEach(song => {
+    song.tagIds.forEach(tagId => {
+      tagCounts[tagId] = (tagCounts[tagId] || 0) + 1;
+    });
+  });
+
+  const tagUsage = Object.entries(tagCounts)
+    .map(([tagId, count]) => {
+      const tag = tagsStore.getTagById(Number(tagId));
+      return tag ? { ...tag, count } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => b!.count - a!.count);
+
+  // Calculate weight category counts
+  const weightCounts = {
+    light: 0,
+    normal: 0,
+    heavy: 0,
+    none: 0,
+  };
+
+  songs.forEach(song => {
+    if (song.usesWeights) {
+      if (song.weightCategory) {
+        weightCounts[song.weightCategory]++;
+      }
+    } else {
+      weightCounts.none++;
+    }
+  });
+
+  return {
+    majorityClass,
+    tagUsage: tagUsage as ({ id: number; name: string; color: string; count: number })[],
+    weightCounts,
+  };
 });
 
 // Draggable songs list
@@ -123,7 +213,7 @@ function getClassNames(song: Song): string {
     .join(', ') || 'No classes';
 }
 
-function getWeightClass(category: WeightCategory | undefined) {
+function getWeightClass(category: string | undefined) {
   if (!category) return '';
   switch (category) {
     case 'light': return 'weight-light';
@@ -190,18 +280,109 @@ defineExpose({
       <button class="btn-back" @click="emit('back')">
         ← Back
       </button>
-      <div class="header-info">
-        <h2>{{ playlist.name }}</h2>
-        <p v-if="playlist.description" class="description">
-          {{ playlist.description }}
-        </p>
-        <div class="meta">
-          <span>{{ playlistSongs.length }} songs</span>
-          <span>•</span>
-          <span>{{ totalDuration }}</span>
+      <div class="header-content" :class="{ 'wide-header': isWideScreen }">
+        <div class="header-info">
+          <div>
+            <h2>{{ playlist.name }}</h2>
+            <p v-if="playlist.description" class="description">
+              {{ playlist.description }}
+            </p>
+            <div class="meta">
+              <span>{{ playlistSongs.length }} songs</span>
+              <span>•</span>
+              <span>{{ totalDuration }}</span>
+            </div>
+          </div>
+          <div v-if="isWideScreen" class="stat-item majority-class-item">
+            <h5>Majority Class</h5>
+            <p>{{ playlistStats.majorityClass }}</p>
+          </div>
+        </div>
+
+        <!-- Stats for Wide Screen -->
+        <div v-if="isWideScreen" class="stats-wide">
+          <div class="stat-item">
+            <h5>Tag Usage</h5>
+            <div v-if="playlistStats.tagUsage.length > 0" class="tag-list-wide">
+              <div
+                v-for="tag in playlistStats.tagUsage"
+                :key="tag.id"
+                class="tag-stat"
+              >
+                <div class="tag-info">
+                  <span
+                    class="tag-color-dot"
+                    :style="{ backgroundColor: tag.color }"
+                  ></span>
+                  <span>{{ tag.name }}</span>
+                </div>
+                <span class="tag-count" style="padding-left: 0.5rem;">{{ tag.count }}</span>
+              </div>
+            </div>
+            <p v-else>No tags</p>
+          </div>
+          <div class="stat-item">
+            <h5>Weight Usage</h5>
+            <div class="weight-list-wide">
+              <div
+                v-for="(count, category) in playlistStats.weightCounts"
+                :key="category"
+                class="weight-stat"
+                :class="getWeightClass(category)"
+              >
+                <span>{{ capitalize(category) }}: {{ count }}</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
+
+    <!-- Stats for Small Screen -->
+    <details v-if="!isWideScreen" class="playlist-stats-container">
+      <summary>View Playlist Stats</summary>
+      <section class="stats-section">
+        <div class="stats-content">
+          <div class="stat-item">
+            <h5>Majority Class</h5>
+            <p>{{ playlistStats.majorityClass }}</p>
+          </div>
+          <div class="stat-item">
+            <h5>Tag Usage</h5>
+            <div v-if="playlistStats.tagUsage.length > 0" class="tag-list">
+              <div
+                v-for="tag in playlistStats.tagUsage"
+                :key="tag.id"
+                class="tag-stat"
+              >
+                <div class="tag-info">
+                  <span
+                    class="tag-color-dot"
+                    :style="{ backgroundColor: tag.color }"
+                  ></span>
+                  <span>{{ tag.name }}</span>
+                </div>
+                <span class="tag-count" style="padding-left: 0.5rem;">{{ tag.count }}</span>
+              </div>
+            </div>
+            <p v-else>No tags used in this playlist.</p>
+          </div>
+          <div class="stat-item">
+            <h5>Weight Usage</h5>
+            <div class="weight-list">
+              <div
+                v-for="(count, category) in playlistStats.weightCounts"
+                :key="category"
+                class="weight-stat"
+                :class="getWeightClass(category)"
+              >
+                <span>{{ capitalize(category) }}: {{ count }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </details>
 
     <!-- Songs in Playlist -->
     <section class="section">
@@ -369,12 +550,12 @@ defineExpose({
                 <span v-if="getTags(song.tagIds).length === 0">No tags</span>
                 <span
                   v-for="tag in getTags(song.tagIds)"
-                  :key="tag.id"
-                  class="tag-pill"
-                  :style="{ backgroundColor: tag.color }"
-                >
-                  {{ tag.name }}
-                </span>
+                    :key="tag.id"
+                    class="tag-pill"
+                    :style="{ backgroundColor: tag.color }"
+                  >
+                    {{ tag.name }}
+                  </span>
               </span>
             </div>
           </div>
@@ -392,9 +573,25 @@ defineExpose({
 /* Header */
 .header {
   margin-bottom: 2rem;
-  max-width: 800px;
+  max-width: 1200px;
   margin-left: auto;
   margin-right: auto;
+}
+
+.header-content.wide-header {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 2rem;
+  min-height: 140px;
+}
+.header-content.wide-header .stat-item {
+  min-width: 0; /* Allow content to shrink */
+}
+
+.header-content.wide-header .weight-list-wide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .btn-back {
@@ -413,22 +610,137 @@ defineExpose({
   background: var(--color-background-mute);
 }
 
-.header-info h2 {
-  margin: 0 0 0.5rem;
-  color: var(--color-heading);
+.header-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
-.header-info .description {
-  margin: 0 0 0.5rem;
+.header-info h2 {
+  margin-bottom: 0;
+}
+
+.header-info p.description {
+  margin-top: 0;
+  margin-bottom: 0.25rem;
   color: var(--color-text-light);
 }
 
 .header-info .meta {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.25rem;
   color: var(--color-text-light);
-  font-size: 0.9rem;
+  font-size: 1rem;
+  font-weight: bold;
 }
+
+/* Stats */
+.playlist-stats-container {
+  max-width: 800px;
+  margin: 0 auto 2rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+}
+.playlist-stats-container summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.stats-section {
+  background: var(--color-background-soft);
+  padding: 1rem;
+  border-radius: 8px;
+  margin-top: 1rem;
+}
+.stats-section h4 {
+  margin: 0 0 1rem;
+  color: var(--color-heading);
+}
+.stats-content {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.5rem;
+}
+.stat-item h5 {
+  margin-top: 0;
+  margin-bottom: 0.1rem;
+  color: var(--color-text);
+}
+.stat-item p,
+.stat-item .tag-list {
+  margin: 0;
+  color: var(--color-text-light);
+}
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem; /* Increased gap */
+}
+.tag-stat {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem;
+  background: var(--color-background-mute);
+  border-radius: 4px;
+}
+.tag-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.tag-color-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.tag-count {
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.weight-list { /* New rule for small screen weight list */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.weight-stat { /* New rule for weight-stat padding */
+  padding: 0.25rem 0.6rem;
+  background: var(--color-background-mute);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.weight-stat.weight-light span {
+  font-weight: bold;
+  color: var(--color-success);
+}
+.weight-stat.weight-normal span {
+  font-weight: bold;
+  color: var(--color-warning);
+}
+.weight-stat.weight-heavy span {
+  font-weight: bold;
+  color: var(--color-error);
+}
+
+.stats-wide {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.5rem;
+}
+
+.stats-wide .tag-list-wide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem; /* Increased gap */
+  max-height: 250px; /* Added max-height */
+  overflow-y: auto; /* Added scroll for overflow */
+}
+
 
 /* Sections */
 .section {
@@ -641,6 +953,16 @@ defineExpose({
 
 .btn-danger:hover:not(:disabled) {
   background-color: var(--color-error); /* already a darker version, so use the same variable */
+}
+
+.btn-secondary {
+  background-color: var(--color-background-mute);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+
+.btn-secondary:hover {
+  background-color: var(--color-border-hover);
 }
 
 .btn-small {
