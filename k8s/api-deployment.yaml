@@ -1,0 +1,91 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: power-playlist-api-config
+data:
+  VITE_API_BASE_URL: "https://power-playlist.jdools.com"
+  VITE_FRONTEND_BASE_URL: "https://power-playlist.jdools.com"
+  VITE_IS_PRODUCTION: "true"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: power-playlist-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: power-playlist-api
+  template:
+    metadata:
+      labels:
+        app: power-playlist-api
+    spec:
+      containers:
+        - name: api
+          image: your-registry/power-playlist-api:latest # Change this to your actual image
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: power-playlist-db-secret
+                  key: database-url
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: power-playlist-api-secret
+                  key: session-secret
+            - name: GOOGLE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: power-playlist-api-secret
+                  key: google-client-id
+            - name: GOOGLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: power-playlist-api-secret
+                  key: google-client-id
+            - name: VITE_API_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: power-playlist-api-config
+                  key: VITE_API_BASE_URL
+            - name: VITE_FRONTEND_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: power-playlist-api-config
+                  key: VITE_FRONTEND_BASE_URL
+            - name: VITE_IS_PRODUCTION
+              valueFrom:
+                configMapKeyRef:
+                  name: power-playlist-api-config
+                  key: VITE_IS_PRODUCTION
+            - name: PORT
+              value: "3000"
+            - name: HOST
+              value: "0.0.0.0"
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: power-playlist-api
+spec:
+  ports:
+    - port: 3000
+      targetPort: 3000
+  selector:
+    app: power-playlist-api
