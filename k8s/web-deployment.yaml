@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: your-registry/power-playlist-web:latest # Change this to your actual image
+          image: jdools05/power-playlist-web:latest # Updated to your Docker Hub username
           ports:
             - containerPort: 80
 ---
@@ -34,21 +34,14 @@ kind: Ingress
 metadata:
   name: power-playlist-ingress
   annotations:
-    kubernetes.io/ingress.class: traefik
-    traefik.ingress.kubernetes.io/router.entrypoints: websecure
-    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.priority: "100"
 spec:
+  ingressClassName: traefik
   rules:
     - host: power-playlist.jdools.com
       http:
         paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: power-playlist-web
-                port:
-                  number: 80
           - path: /api
             pathType: Prefix
             backend:
@@ -56,3 +49,10 @@ spec:
                 name: power-playlist-api
                 port:
                   number: 3000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: power-playlist-web
+                port:
+                  number: 80

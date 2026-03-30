@@ -23,7 +23,7 @@ spec:
     spec:
       containers:
         - name: api
-          image: your-registry/power-playlist-api:latest # Change this to your actual image
+          image: jdools05/power-playlist-api:latest # Updated to your Docker Hub username
           env:
             - name: DATABASE_URL
               valueFrom:
