@@ -41,7 +41,7 @@ fastify.register(cookie);
 fastify.register(session, {
   secret: process.env.SESSION_SECRET || 'a-very-long-and-random-secret-string-for-session', // CHANGE THIS in production
   cookie: {
-    secure: isProduction,
+    secure: 'auto',
     httpOnly: true,
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
     sameSite: isProduction ? 'none' : 'lax'
@@ -88,12 +88,7 @@ fastify.get('/api/info', async (request, reply) => {
 const start = async () => {
   try {
     const port = parseInt(process.env.PORT || '3000', 10);
-    let host = process.env.HOST || '0.0.0.0';
-
-    if (process.env.VITE_API_BASE_URL) {
-      const apiUrl = new URL(process.env.VITE_API_BASE_URL);
-      host = apiUrl.hostname;
-    }
+    const host = '0.0.0.0';
 
     await fastify.listen({ port, host });
     console.log(`🚀 Server ready at http://${host}:${port}`);
