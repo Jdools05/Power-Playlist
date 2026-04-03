@@ -97,6 +97,7 @@ export interface User {
   email: string;
   avatarUrl?: string;
   darkMode?: boolean; // User's dark mode preference
+  spotifyConnected?: boolean; // Indicates if Spotify is linked
   createdAt: Date;
   updatedAt: Date;
 }
@@ -105,6 +106,84 @@ export interface User {
  * Input type for creating a new user (without auto-generated fields).
  */
 export type CreateUserInput = Omit<User, 'createdAt' | 'updatedAt'>;
+
+/**
+ * Represents a Spotify image (album artwork, etc.)
+ */
+export interface SpotifyImage {
+  url: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * Represents a Spotify track with all relevant metadata
+ */
+export interface SpotifyTrack {
+  id: string;
+  name: string;
+  artists: string[];
+  album: string;
+  durationMs: number;
+  durationSeconds: number; // Computed for compatibility with Song model
+  previewUrl: string | null;
+  spotifyUri: string;
+  externalUrl: string;
+  images: SpotifyImage[];
+}
+
+/**
+ * Response from Spotify track search
+ */
+export interface SpotifySearchResult {
+  tracks: SpotifyTrack[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+/**
+ * Represents a Spotify playlist
+ */
+export interface SpotifyPlaylist {
+  id: string;
+  name: string;
+  description: string | null;
+  trackCount: number;
+  images: SpotifyImage[];
+  spotifyUri: string;
+  externalUrl: string;
+}
+
+/**
+ * Response from Spotify playlist listing
+ */
+export interface SpotifyPlaylistsResult {
+  playlists: SpotifyPlaylist[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+/**
+ * Spotify audio features for a track
+ */
+export interface SpotifyAudioFeatures {
+  id: string;
+  tempo: number; // BPM
+  energy: number; // 0.0 to 1.0
+  danceability: number; // 0.0 to 1.0
+  valence: number; // 0.0 to 1.0 (musical positiveness)
+  loudness: number; // dB
+  acousticness: number; // 0.0 to 1.0
+  instrumentalness: number; // 0.0 to 1.0
+  liveness: number; // 0.0 to 1.0
+  speechiness: number; // 0.0 to 1.0
+  key: number; // 0-11 (C, C#, D, etc.)
+  mode: number; // 0 = minor, 1 = major
+  time_signature: number;
+  duration_ms: number;
+}
 
 /**
  * Represents a key-value pair for application settings.

@@ -18,6 +18,12 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Spotify OAuth fields
+  spotifyUserId       String?   @unique
+  spotifyAccessToken  String?   @db.Text
+  spotifyRefreshToken String?   @db.Text
+  spotifyTokenExpiry  DateTime?
+
   playlists Playlist[]
   songs     Song[]
   classes   ExerciseClass[]

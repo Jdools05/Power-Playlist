@@ -41,7 +41,7 @@ fastify.register(cookie);
 fastify.register(session, {
   secret: process.env.SESSION_SECRET || 'a-very-long-and-random-secret-string-for-session', // CHANGE THIS in production
   cookie: {
-    secure: isProduction,
+    secure: 'auto',
     httpOnly: true,
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
     sameSite: isProduction ? 'none' : 'lax'
@@ -53,6 +53,8 @@ import { registerPlaylistRoutes } from './routes/playlists.js';
 import { registerClassRoutes } from './routes/classes.js';
 import { registerTagRoutes } from './routes/tags.js';
 import { registerSyncRoutes } from './routes/sync.js';
+import { registerSpotifyAuthRoutes } from './routes/spotify-auth.js';
+import { registerSpotifyRoutes } from './routes/spotify.js';
 
 fastify.register(registerAuthRoutes, { prefix: '/api' });
 
@@ -62,6 +64,10 @@ fastify.register(registerPlaylistRoutes, { prefix: '/api' });
 fastify.register(registerClassRoutes, { prefix: '/api' });
 fastify.register(registerTagRoutes, { prefix: '/api' });
 fastify.register(registerSyncRoutes, { prefix: '/api' });
+
+// Register Spotify routes
+fastify.register(registerSpotifyAuthRoutes, { prefix: '/api' });
+fastify.register(registerSpotifyRoutes, { prefix: '/api' });
 
 // Health check endpoint
 fastify.get('/health', async (request, reply) => {
@@ -88,12 +94,7 @@ fastify.get('/api/info', async (request, reply) => {
 const start = async () => {
   try {
     const port = parseInt(process.env.PORT || '3000', 10);
-    let host = process.env.HOST || '0.0.0.0';
-
-    if (process.env.VITE_API_BASE_URL) {
-      const apiUrl = new URL(process.env.VITE_API_BASE_URL);
-      host = apiUrl.hostname;
-    }
+    const host = '0.0.0.0';
 
     await fastify.listen({ port, host });
     console.log(`🚀 Server ready at http://${host}:${port}`);

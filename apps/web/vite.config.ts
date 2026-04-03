@@ -7,23 +7,33 @@ export default defineConfig({
     vue(),
     VitePWA({
       registerType: 'autoUpdate',
-
+      
       includeAssets: [
         'favicon.svg',
         'favicon.ico',
         'robots.txt',
+        'config.js', // Include runtime config
       ],
-
+      
       workbox: {
         // 🚫 Do not let the SPA fallback intercept API routes
         navigateFallbackDenylist: [/^\/api\//],
-
+        
         // ✅ Force new SW to activate immediately
         skipWaiting: true,
         clientsClaim: true,
-
-        // ✅ Prevent index.html from being cached forever
+        
+        // Don't cache config.js - always fetch it fresh
+        navigateFallback: 'index.html',
         runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/.*\/config\.js$/,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'config-cache',
+              networkTimeoutSeconds: 1,
+            },
+          },
           {
             urlPattern: ({ request }) => request.mode === 'navigate',
             handler: 'NetworkFirst',
@@ -33,7 +43,7 @@ export default defineConfig({
           },
         ],
       },
-
+      
       manifest: {
         name: 'Power Playlist',
         short_name: 'PowerPlaylist',
