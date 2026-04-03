@@ -19,6 +19,7 @@ export const toSharedUser = (user: PrismaUser): User => ({
   ...user,
   darkMode: user.darkMode ?? undefined,
   avatarUrl: user.avatarUrl ?? undefined,
+  spotifyConnected: !!user.spotifyUserId,
 });
 
 export const toSharedPlaylist = (
