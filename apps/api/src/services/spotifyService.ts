@@ -3,6 +3,18 @@ import { getValidSpotifyToken } from './spotifyTokenService.js';
 
 const SPOTIFY_API_BASE = 'https://api.spotify.com/v1';
 
+/**
+ * Spotify Service
+ * 
+ * This service provides a wrapper around the Spotify Web API with automatic token management.
+ * All functions automatically refresh expired tokens before making requests.
+ * 
+ * Key features:
+ * - Automatic token refresh via makeSpotifyRequest
+ * - User-friendly error handling
+ * - Consistent data transformation
+ */
+
 interface SpotifyImage {
   url: string;
   height: number;
@@ -77,11 +89,28 @@ function transformTrack(track: SpotifyTrackFull): SpotifyTrack {
   };
 }
 
+/**
+ * Makes an authenticated request to the Spotify API with automatic token refresh.
+ * 
+ * This is the core function that ensures tokens are always valid. It:
+ * 1. Calls getValidSpotifyToken() which refreshes if needed
+ * 2. Makes the API request with the valid token
+ * 3. Handles common Spotify API errors gracefully
+ * 
+ * All Spotify API calls should go through this function to benefit from
+ * automatic token refresh.
+ * 
+ * @param userId - Power Playlist user ID
+ * @param endpoint - Spotify API endpoint (e.g., '/search', '/tracks/123')
+ * @param params - Query parameters for the request
+ * @returns Response data from Spotify API
+ */
 async function makeSpotifyRequest<T>(
   userId: string,
   endpoint: string,
   params?: Record<string, any>
 ): Promise<T> {
+  // This call automatically refreshes token if expired
   const accessToken = await getValidSpotifyToken(userId);
 
   try {
@@ -101,12 +130,15 @@ async function makeSpotifyRequest<T>(
       data: axiosError.response?.data,
     });
 
+    // Provide user-friendly error messages
     if (axiosError.response?.status === 401) {
       throw new Error('Spotify authentication failed. Please reconnect your account.');
     } else if (axiosError.response?.status === 429) {
       throw new Error('Spotify rate limit exceeded. Please try again later.');
     } else if (axiosError.response?.status === 404) {
       throw new Error('Spotify resource not found.');
+    } else if (axiosError.response?.status === 403) {
+      throw new Error('Access to this Spotify resource is forbidden.');
     }
 
     throw new Error('Spotify API request failed');
