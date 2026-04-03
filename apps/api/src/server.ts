@@ -53,6 +53,8 @@ import { registerPlaylistRoutes } from './routes/playlists.js';
 import { registerClassRoutes } from './routes/classes.js';
 import { registerTagRoutes } from './routes/tags.js';
 import { registerSyncRoutes } from './routes/sync.js';
+import { registerSpotifyAuthRoutes } from './routes/spotify-auth.js';
+import { registerSpotifyRoutes } from './routes/spotify.js';
 
 fastify.register(registerAuthRoutes, { prefix: '/api' });
 
@@ -62,6 +64,10 @@ fastify.register(registerPlaylistRoutes, { prefix: '/api' });
 fastify.register(registerClassRoutes, { prefix: '/api' });
 fastify.register(registerTagRoutes, { prefix: '/api' });
 fastify.register(registerSyncRoutes, { prefix: '/api' });
+
+// Register Spotify routes
+fastify.register(registerSpotifyAuthRoutes, { prefix: '/api' });
+fastify.register(registerSpotifyRoutes, { prefix: '/api' });
 
 // Health check endpoint
 fastify.get('/health', async (request, reply) => {
