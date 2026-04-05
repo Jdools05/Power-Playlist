@@ -11,11 +11,15 @@ const SPOTIFY_API_BASE = 'https://api.spotify.com/v1';
  * 
  * Key features:
  * - Automatic token refresh via makeSpotifyRequest
+<<<<<<< HEAD
  * - Exponential backoff retry for rate limits (429) and server errors (5xx)
+=======
+>>>>>>> 27-backend-oauth-flow-login-callback-refresh-disconnect
  * - User-friendly error handling
  * - Consistent data transformation
  */
 
+<<<<<<< HEAD
 /**
  * Retry Configuration
  */
@@ -29,6 +33,8 @@ function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+=======
+>>>>>>> 27-backend-oauth-flow-login-callback-refresh-disconnect
 interface SpotifyImage {
   url: string;
   height: number;
@@ -104,6 +110,7 @@ function transformTrack(track: SpotifyTrackFull): SpotifyTrack {
 }
 
 /**
+<<<<<<< HEAD
  * Makes an authenticated request to the Spotify API with automatic token refresh and retry logic.
  * 
  * This is the core function that ensures tokens are always valid and handles transient failures. It:
@@ -115,11 +122,25 @@ function transformTrack(track: SpotifyTrackFull): SpotifyTrack {
  * 
  * All Spotify API calls should go through this function to benefit from
  * automatic token refresh and retry logic.
+=======
+ * Makes an authenticated request to the Spotify API with automatic token refresh.
+ * 
+ * This is the core function that ensures tokens are always valid. It:
+ * 1. Calls getValidSpotifyToken() which refreshes if needed
+ * 2. Makes the API request with the valid token
+ * 3. Handles common Spotify API errors gracefully
+ * 
+ * All Spotify API calls should go through this function to benefit from
+ * automatic token refresh.
+>>>>>>> 27-backend-oauth-flow-login-callback-refresh-disconnect
  * 
  * @param userId - Power Playlist user ID
  * @param endpoint - Spotify API endpoint (e.g., '/search', '/tracks/123')
  * @param params - Query parameters for the request
+<<<<<<< HEAD
  * @param attempt - Current retry attempt (internal use)
+=======
+>>>>>>> 27-backend-oauth-flow-login-callback-refresh-disconnect
  * @returns Response data from Spotify API
  */
 async function makeSpotifyRequest<T>(
@@ -151,6 +172,7 @@ async function makeSpotifyRequest<T>(
       data: axiosError.response?.data,
     });
 
+<<<<<<< HEAD
     // Handle rate limiting with retry
     if (status === 429 && attempt < MAX_RETRIES) {
       // Check for Retry-After header (in seconds)
@@ -162,6 +184,17 @@ async function makeSpotifyRequest<T>(
       console.log(`Rate limited. Retrying after ${delayMs}ms (attempt ${attempt + 1}/${MAX_RETRIES})`);
       await sleep(delayMs);
       return makeSpotifyRequest<T>(userId, endpoint, params, attempt + 1);
+=======
+    // Provide user-friendly error messages
+    if (axiosError.response?.status === 401) {
+      throw new Error('Spotify authentication failed. Please reconnect your account.');
+    } else if (axiosError.response?.status === 429) {
+      throw new Error('Spotify rate limit exceeded. Please try again later.');
+    } else if (axiosError.response?.status === 404) {
+      throw new Error('Spotify resource not found.');
+    } else if (axiosError.response?.status === 403) {
+      throw new Error('Access to this Spotify resource is forbidden.');
+>>>>>>> 27-backend-oauth-flow-login-callback-refresh-disconnect
     }
 
     // Handle server errors with retry
