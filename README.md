@@ -71,6 +71,11 @@ VITE_API_BASE_URL="<your_api_base_url_including_port_and_path_e.g._http://localh
 VITE_FRONTEND_BASE_URL="<your_frontend_base_url_including_port_e.g._http://localhost:5173>"
 SESSION_SECRET="<a_long_random_string_for_session_encryption>"
 VITE_IS_PRODUCTION=false
+
+# Spotify OAuth Configuration (Optional - for Spotify integration)
+SPOTIFY_CLIENT_ID="<your_spotify_client_id>"
+SPOTIFY_CLIENT_SECRET="<your_spotify_client_secret>"
+SPOTIFY_REDIRECT_URI="<your_api_base_url>/auth/spotify/callback"
 ```
 
 ### Variable Explanations:
@@ -84,6 +89,22 @@ VITE_IS_PRODUCTION=false
 *   **`VITE_IS_PRODUCTION`**: A boolean flag (`true` or `false`) to indicate the environment.
     *   Set to `true` for production deployments. This enables secure cookie settings (HTTPS only) and other production-specific behaviors.
     *   Set to `false` for development. This allows cookies to work over HTTP and adjusts other settings for development convenience.
+*   **`SPOTIFY_CLIENT_ID`**: (Optional) Your Spotify application Client ID from the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
+*   **`SPOTIFY_CLIENT_SECRET`**: (Optional) Your Spotify application Client Secret.
+*   **`SPOTIFY_REDIRECT_URI`**: (Optional) The OAuth callback URL for Spotify (e.g., `http://localhost:3000/api/auth/spotify/callback`). Must match the redirect URI configured in your Spotify app settings.
+
+#### Setting up Spotify Integration
+
+To enable Spotify features:
+
+1. Visit the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
+2. Create a new app or use an existing one
+3. Note your Client ID and Client Secret
+4. Add the redirect URI to your app settings:
+   - Development: `http://localhost:3000/api/auth/spotify/callback`
+   - Production: `https://yourdomain.com/api/auth/spotify/callback`
+5. Add the credentials to your `.env` file
+6. Restart the API server
 
 **Note:** For frontend (Vite) to access environment variables, they must be prefixed with `VITE_`. For the backend (Fastify), variables are directly accessible via `process.env`. The backend is configured to read the `.env` file from the project root.
 
