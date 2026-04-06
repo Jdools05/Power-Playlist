@@ -440,6 +440,12 @@ defineExpose({
           >
             <div class="handle" @click.stop>⠿</div>
             <span class="song-number">{{ index + 1 }}</span>
+            <div v-if="song.albumArtUrl" class="song-album-art">
+              <img :src="song.albumArtUrl" :alt="song.name" />
+            </div>
+            <div v-else class="song-album-art-placeholder">
+              🎵
+            </div>
             <div class="song-info">
               <span class="song-name">{{ song.name }}</span>
               <div class="song-meta">
@@ -529,6 +535,12 @@ defineExpose({
             }
           }"
         >
+          <div v-if="song.albumArtUrl" class="song-album-art">
+            <img :src="song.albumArtUrl" :alt="song.name" />
+          </div>
+          <div v-else class="song-album-art-placeholder">
+            🎵
+          </div>
           <div class="song-info">
             <span class="song-name">{{ song.name }}</span>
             <div class="song-meta">
@@ -820,6 +832,32 @@ defineExpose({
 
 .song-item.selected .song-number {
   color: var(--color-text-inverted);
+}
+
+.song-album-art {
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.song-album-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.song-album-art-placeholder {
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  background-color: var(--color-background-mute);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
 }
 
 .handle {

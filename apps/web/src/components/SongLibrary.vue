@@ -111,6 +111,13 @@ function capitalize(str: string | undefined) {
         :key="song.id"
         class="song-card"
       >
+        <div v-if="song.albumArtUrl" class="song-album-art">
+          <img :src="song.albumArtUrl" :alt="song.name" />
+        </div>
+        <div v-else class="song-album-art-placeholder">
+          🎵
+        </div>
+        
         <div class="song-info">
           <h3 class="song-name">{{ song.name }}</h3>
           <div class="song-meta">
@@ -220,11 +227,38 @@ function capitalize(str: string | undefined) {
   border: 1px solid var(--color-border);
   border-radius: 8px;
   transition: box-shadow 0.2s, border-color 0.2s;
+  gap: 1rem;
 }
 
 .song-card:hover {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); /* This shadow works for both modes */
   border-color: var(--color-primary);
+}
+
+.song-album-art {
+  width: 60px;
+  height: 60px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.song-album-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.song-album-art-placeholder {
+  width: 60px;
+  height: 60px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background-color: var(--color-background-mute);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
 }
 
 .song-info {
