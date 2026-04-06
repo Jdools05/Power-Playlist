@@ -46,14 +46,14 @@ export async function isSpotifyConnected(): Promise<boolean> {
  * Initiate Spotify OAuth login flow
  */
 export function connectSpotify(): void {
-  window.location.href = `${API_BASE_URL}/v1/auth/spotify`;
+  window.location.href = `${API_BASE_URL}/auth/spotify`;
 }
 
 /**
  * Disconnect Spotify account
  */
 export async function disconnectSpotify(): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/v1/auth/spotify/disconnect`, {
+  const response = await fetch(`${API_BASE_URL}/auth/spotify/disconnect`, {
     method: 'POST',
     credentials: 'include',
   });
@@ -96,7 +96,7 @@ export async function searchTracks(
   });
 
   const response = await fetch(
-    `${API_BASE_URL}/v1/spotify/search/tracks?${params}`,
+    `${API_BASE_URL}/spotify/search/tracks?${params}`,
     {
       credentials: 'include',
     }
@@ -114,7 +114,7 @@ export async function searchTracks(
  */
 export async function getTrack(trackId: string): Promise<SpotifyTrack> {
   const response = await fetch(
-    `${API_BASE_URL}/v1/spotify/tracks/${trackId}`,
+    `${API_BASE_URL}/spotify/tracks/${trackId}`,
     {
       credentials: 'include',
     }
@@ -132,7 +132,7 @@ export async function getTrack(trackId: string): Promise<SpotifyTrack> {
  */
 export async function getAudioFeatures(trackId: string): Promise<SpotifyAudioFeatures> {
   const response = await fetch(
-    `${API_BASE_URL}/v1/spotify/audio-features/${trackId}`,
+    `${API_BASE_URL}/spotify/audio-features/${trackId}`,
     {
       credentials: 'include',
     }
@@ -159,7 +159,7 @@ export async function getSavedTracks(
   });
 
   const response = await fetch(
-    `${API_BASE_URL}/v1/spotify/me/tracks?${params}`,
+    `${API_BASE_URL}/spotify/me/tracks?${params}`,
     {
       credentials: 'include',
     }
@@ -186,7 +186,7 @@ export async function getUserPlaylists(
   });
 
   const response = await fetch(
-    `${API_BASE_URL}/v1/spotify/me/playlists?${params}`,
+    `${API_BASE_URL}/spotify/me/playlists?${params}`,
     {
       credentials: 'include',
     }
@@ -215,7 +215,7 @@ export async function getPlaylistTracks(
   });
 
   const response = await fetch(
-    `${API_BASE_URL}/v1/spotify/playlists/${playlistId}/tracks?${params}`,
+    `${API_BASE_URL}/spotify/playlists/${playlistId}/tracks?${params}`,
     {
       credentials: 'include',
     }
