@@ -145,6 +145,14 @@ export function registerSpotifyRoutes(
       return results;
     } catch (error: any) {
       console.error('Error getting playlist tracks:', error);
+      
+      // Handle specific Spotify errors
+      if (error.message?.includes('forbidden') || error.message?.includes('403')) {
+        return reply.code(403).send({ 
+          error: 'This playlist is not accessible. It may be private or you may not have permission to view it.' 
+        });
+      }
+      
       return reply.code(500).send({ error: error.message || 'Failed to get playlist tracks' });
     }
   });

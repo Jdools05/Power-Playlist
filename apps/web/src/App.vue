@@ -21,6 +21,7 @@ import Notification from './components/Notification.vue';
 import Settings from './components/Settings.vue';
 import ConflictResolutionModal from './components/ConflictResolutionModal.vue';
 import SyncStatus from './components/SyncStatus.vue';
+import SpotifySandbox from './components/SpotifySandbox.vue';
 import type { Playlist, Song } from './types';
 
 // Router and route
@@ -78,6 +79,8 @@ const headerTitle = computed(() => {
       return 'Manage Classes';
     case 'settings':
       return 'Settings';
+    case 'spotify':
+      return 'Spotify Sandbox';
     default:
       return 'Power Playlist';
   }
@@ -85,7 +88,7 @@ const headerTitle = computed(() => {
 
 // Compute current section based on route meta
 const activeSection = computed(() => {
-  return route.meta.section as 'playlists' | 'songs' | 'tags' | 'classes' | 'settings' || 'playlists';
+  return route.meta.section as 'playlists' | 'songs' | 'tags' | 'classes' | 'settings' | 'spotify' || 'playlists';
 });
 
 /**
@@ -316,6 +319,11 @@ function handleCancel() {
       <!-- Settings -->
       <template v-else-if="route.name === 'settings'">
         <Settings />
+      </template>
+
+      <!-- Spotify Sandbox -->
+      <template v-else-if="route.name === 'spotify'">
+        <SpotifySandbox />
       </template>
     </main>
 
