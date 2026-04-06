@@ -1,11 +1,10 @@
 
 <script setup lang="ts">
 import { useAuthStore } from '../stores/authStore';
-import { useThemeStore, useSongsStore, usePlaylistsStore, useClassesStore, useTagsStore, useNotificationsStore } from '../stores'; // Import from barrel file
+import { useThemeStore, useSongsStore, usePlaylistsStore, useClassesStore, useTagsStore, useNotificationsStore, useSpotifyStore } from '../stores'; // Import from barrel file
 import { API_BASE_URL } from '../config';
-import * as spotifyApi from '../services/spotifyApiClient';
 import { storeToRefs } from 'pinia'; // Import storeToRefs
-import { onMounted, ref } from 'vue';
+import { onMounted } from 'vue';
 
 const authStore = useAuthStore();
 const themeStore = useThemeStore();
@@ -14,36 +13,20 @@ const playlistsStore = usePlaylistsStore();
 const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
 const notificationsStore = useNotificationsStore();
+const spotifyStore = useSpotifyStore();
 const { isDarkMode } = storeToRefs(themeStore); // Destructure isDarkMode reactively
-
-// Spotify connection state
-const isSpotifyConnected = ref(false);
-const checkingSpotify = ref(true);
 
 function login() {
   window.location.href = `${API_BASE_URL}/auth/google`;
 }
 
-async function checkSpotifyConnection() {
-  checkingSpotify.value = true;
-  try {
-    isSpotifyConnected.value = await spotifyApi.isSpotifyConnected();
-  } catch (error) {
-    console.error('Error checking Spotify connection:', error);
-    isSpotifyConnected.value = false;
-  } finally {
-    checkingSpotify.value = false;
-  }
-}
-
-function connectSpotify() {
-  spotifyApi.connectSpotify();
+async function connectSpotify() {
+  spotifyStore.connect();
 }
 
 async function disconnectSpotify() {
   try {
-    await spotifyApi.disconnectSpotify();
-    isSpotifyConnected.value = false;
+    await spotifyStore.disconnect();
     notificationsStore.showNotification('Spotify disconnected successfully', 'success');
   } catch (error) {
     console.error('Error disconnecting Spotify:', error);
@@ -53,9 +36,6 @@ async function disconnectSpotify() {
 
 onMounted(async () => {
   console.log('API_BASE_URL:', API_BASE_URL);
-  if (authStore.isAuthenticated) {
-    await checkSpotifyConnection();
-  }
 });
 
 async function logout() {
@@ -141,10 +121,10 @@ async function handleSync() {
 
     <div class="setting-section" v-if="authStore.isAuthenticated">
       <h3>Spotify Integration</h3>
-      <div v-if="checkingSpotify">
+      <div v-if="spotifyStore.isChecking">
         <p>Checking Spotify connection...</p>
       </div>
-      <div v-else-if="isSpotifyConnected">
+      <div v-else-if="spotifyStore.isConnected">
         <p class="spotify-connected">✓ Spotify connected</p>
         <p>You can now search and import tracks from Spotify when creating songs.</p>
         <button @click="disconnectSpotify" class="btn btn-secondary">Disconnect Spotify</button>

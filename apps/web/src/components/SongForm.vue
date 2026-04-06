@@ -5,8 +5,8 @@
   Supports selecting exercise classes and optional Spotify ID.
 -->
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
-import { useSongsStore, useClassesStore, useTagsStore, useAuthStore, useNotificationsStore } from '../stores';
+import { ref, computed, watch } from 'vue';
+import { useSongsStore, useClassesStore, useTagsStore, useAuthStore, useNotificationsStore, useSpotifyStore } from '../stores';
 import type { WeightCategory } from '@power-playlist/shared';
 import * as spotifyApi from '../services/spotifyApiClient';
 
@@ -21,16 +21,24 @@ const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
 const authStore = useAuthStore();
 const notificationsStore = useNotificationsStore();
+const spotifyStore = useSpotifyStore();
 
 // Spotify state
-const isSpotifyConnected = ref(false);
-const useSpotifyMode = ref(false);
+const SPOTIFY_SEARCH_PAGE_SIZE = 5;
 const spotifySearchQuery = ref('');
 const spotifySearchResults = ref<any[]>([]);
 const spotifySearching = ref(false);
 const spotifyError = ref('');
 const searchDebounceTimeout = ref<ReturnType<typeof setTimeout> | null>(null);
+const searchDebounceMs = 500;
 const selectedSpotifyTrack = ref<any | null>(null);
+const spotifySearchOffset = ref(0);
+const spotifySearchTotal = ref(0);
+
+const canPagePrevious = computed(() => spotifySearchOffset.value > 0);
+const canPageNext = computed(
+  () => spotifySearchOffset.value + SPOTIFY_SEARCH_PAGE_SIZE < spotifySearchTotal.value
+);
 
 // Form state
 const name = ref('');
@@ -50,17 +58,6 @@ const totalDurationSeconds = computed(() => {
   return (durationMinutes.value * 60) + durationSeconds.value;
 });
 
-// Check Spotify connection on mount
-onMounted(async () => {
-  if (authStore.isAuthenticated) {
-    try {
-      isSpotifyConnected.value = await spotifyApi.isSpotifyConnected();
-    } catch (error) {
-      console.error('Failed to check Spotify connection:', error);
-    }
-  }
-});
-
 // Watch search query for debounced search
 watch(spotifySearchQuery, () => {
   if (searchDebounceTimeout.value) {
@@ -68,30 +65,51 @@ watch(spotifySearchQuery, () => {
   }
 
   searchDebounceTimeout.value = setTimeout(async () => {
-    if (spotifySearchQuery.value.trim() && useSpotifyMode.value) {
-      await performSpotifySearch();
+    if (spotifySearchQuery.value.trim()) {
+      spotifySearchOffset.value = 0;
+      await performSpotifySearch(0);
     } else {
       spotifySearchResults.value = [];
+      spotifySearchOffset.value = 0;
+      spotifySearchTotal.value = 0;
     }
-  }, 300);
+  }, searchDebounceMs);
 });
 
 /**
  * Perform Spotify search
  */
-async function performSpotifySearch() {
+async function performSpotifySearch(offset: number = spotifySearchOffset.value) {
   spotifySearching.value = true;
   spotifyError.value = '';
 
   try {
-    const result = await spotifyApi.searchTracks(spotifySearchQuery.value, 5);
+    const result = await spotifyApi.searchTracks(
+      spotifySearchQuery.value,
+      SPOTIFY_SEARCH_PAGE_SIZE,
+      offset
+    );
     spotifySearchResults.value = result.tracks;
+    spotifySearchOffset.value = result.offset;
+    spotifySearchTotal.value = result.total;
   } catch (error: any) {
     spotifyError.value = error.message || 'Failed to search Spotify';
     spotifySearchResults.value = [];
+    spotifySearchOffset.value = 0;
+    spotifySearchTotal.value = 0;
   } finally {
     spotifySearching.value = false;
   }
+}
+
+async function goToPreviousPage() {
+  if (!canPagePrevious.value || spotifySearching.value) return;
+  await performSpotifySearch(Math.max(0, spotifySearchOffset.value - SPOTIFY_SEARCH_PAGE_SIZE));
+}
+
+async function goToNextPage() {
+  if (!canPageNext.value || spotifySearching.value) return;
+  await performSpotifySearch(spotifySearchOffset.value + SPOTIFY_SEARCH_PAGE_SIZE);
 }
 
 /**
@@ -116,27 +134,17 @@ function selectSpotifyTrack(track: any) {
   // Clear search
   spotifySearchQuery.value = '';
   spotifySearchResults.value = [];
+  spotifySearchOffset.value = 0;
+  spotifySearchTotal.value = 0;
 }
 
 /**
- * Clear Spotify selection and switch to manual mode
+ * Clear Spotify selection and allow manual editing
  */
 function clearSpotifySelection() {
   selectedSpotifyTrack.value = null;
   fromSpotify.value = false;
-  useSpotifyMode.value = false;
-}
-
-/**
- * Toggle between Spotify and Manual mode
- */
-function toggleMode() {
-  useSpotifyMode.value = !useSpotifyMode.value;
-  if (useSpotifyMode.value) {
-    spotifySearchQuery.value = '';
-    spotifySearchResults.value = [];
-    selectedSpotifyTrack.value = null;
-  }
+  // Keep the field values but make them editable
 }
 
 /**
@@ -148,9 +156,6 @@ function formatDuration(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-/**
- * Reset form to initial state.
- */
 /**
  * Reset form to initial state.
  */
@@ -168,6 +173,8 @@ function resetForm() {
   fromSpotify.value = false;
   spotifySearchQuery.value = '';
   spotifySearchResults.value = [];
+  spotifySearchOffset.value = 0;
+  spotifySearchTotal.value = 0;
 }
 
 /**
@@ -273,28 +280,9 @@ function handleCancel() {
   <div class="song-form">
     <h2>Add Song</h2>
     
-    <!-- Spotify/Manual Mode Toggle (only if Spotify connected) -->
-    <div v-if="isSpotifyConnected && authStore.isAuthenticated" class="mode-toggle">
-      <button
-        type="button"
-        @click="toggleMode"
-        :class="['btn-mode', { active: useSpotifyMode }]"
-        :disabled="fromSpotify"
-      >
-        🎧 Spotify Search
-      </button>
-      <button
-        type="button"
-        @click="toggleMode"
-        :class="['btn-mode', { active: !useSpotifyMode }]"
-        :disabled="fromSpotify"
-      >
-        ✏️ Manual Entry
-      </button>
-    </div>
-
-    <!-- Spotify Search Section -->
-    <div v-if="useSpotifyMode && isSpotifyConnected" class="spotify-search-section">
+    <!-- Spotify Search Section (only if Spotify connected) -->
+    <div v-if="spotifyStore.isConnected && authStore.isAuthenticated && !selectedSpotifyTrack" class="spotify-search-section">
+      <h3 class="spotify-search-title">🎧 Search Spotify</h3>
       <div class="search-box">
         <input
           v-model="spotifySearchQuery"
@@ -332,6 +320,31 @@ function handleCancel() {
           
           <div class="track-duration">{{ formatDuration(track.durationSeconds) }}</div>
         </div>
+      </div>
+
+      <div v-if="spotifySearchResults.length > 0 && spotifySearchTotal > SPOTIFY_SEARCH_PAGE_SIZE" class="search-pager">
+        <button
+          type="button"
+          class="pager-btn"
+          :disabled="!canPagePrevious || spotifySearching"
+          @click="goToPreviousPage"
+          aria-label="Previous results"
+        >
+          ‹
+        </button>
+        <button
+          type="button"
+          class="pager-btn"
+          :disabled="!canPageNext || spotifySearching"
+          @click="goToNextPage"
+          aria-label="Next results"
+        >
+          ›
+        </button>
+      </div>
+      
+      <div class="search-divider">
+        <span>or enter manually below</span>
       </div>
     </div>
 
@@ -698,51 +711,20 @@ input:disabled {
   background-color: var(--color-secondary-hover);
 }
 
-/* Spotify Mode Toggle */
-.mode-toggle {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
-  padding: 0.5rem;
-  background-color: var(--color-background-soft);
-  border-radius: 8px;
-}
-
-.btn-mode {
-  flex: 1;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background-color: var(--color-background);
-  color: var(--color-text);
-  cursor: pointer;
-  transition: all 0.2s;
-  font-size: 0.95rem;
-}
-
-.btn-mode.active {
-  background-color: var(--color-primary);
-  color: var(--color-text-inverted);
-  border-color: var(--color-primary);
-}
-
-.btn-mode:hover:not(:disabled):not(.active) {
-  background-color: var(--color-background-mute);
-  border-color: var(--color-border-hover);
-}
-
-.btn-mode:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 /* Spotify Search Section */
 .spotify-search-section {
   margin-bottom: 1.5rem;
-  padding: 1rem;
-  border: 2px dashed var(--color-border);
+  padding: 1.5rem;
+  border: 2px solid var(--color-border);
   border-radius: 8px;
   background-color: var(--color-background-soft);
+}
+
+.spotify-search-title {
+  margin: 0 0 1rem 0;
+  font-size: 1.1rem;
+  color: var(--color-heading);
+  font-weight: 600;
 }
 
 .search-box {
@@ -786,8 +768,37 @@ input:disabled {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  max-height: 300px;
-  overflow-y: auto;
+  overflow: visible;
+}
+
+.search-pager {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+}
+
+.pager-btn {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+}
+
+.pager-btn:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.pager-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .spotify-track {
@@ -861,6 +872,17 @@ input:disabled {
   font-size: 0.9rem;
   color: var(--color-text-light);
   flex-shrink: 0;
+}
+
+.search-divider {
+  margin-top: 0.5rem;
+  text-align: center;
+}
+
+.search-divider span {
+  font-size: 0.85rem;
+  color: var(--color-text-light);
+  font-style: italic;
 }
 
 /* Selected Spotify Banner */
@@ -942,10 +964,6 @@ input.from-spotify:focus {
 
   .btn-clear-spotify {
     width: 100%;
-  }
-
-  .mode-toggle {
-    flex-direction: column;
   }
 }
 </style>

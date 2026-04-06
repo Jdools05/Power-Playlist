@@ -46,6 +46,7 @@ export const toSharedSong = (
   classIds: song.classes.map((c: PrismaExerciseClass) => c.id),
   tagIds: song.tags.map((t: PrismaTag) => t.id),
   spotifyId: song.spotifyId ?? undefined,
+  albumArtUrl: song.albumArtUrl ?? undefined,
   usesWeights: song.usesWeights ?? undefined,
   weightCategory: song.weightCategory as WeightCategory,
   deletedAt: song.deletedAt ?? undefined,
