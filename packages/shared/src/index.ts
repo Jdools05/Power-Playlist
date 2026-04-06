@@ -42,7 +42,8 @@ export interface Song {
   id?: number;
   name: string;
   durationSeconds: number; // Duration in seconds
-  spotifyId?: string; // Optional Spotify track ID for future integration
+  spotifyId?: string; // Optional Spotify track ID for integration
+  albumArtUrl?: string; // Optional album cover image URL from Spotify
   classIds: number[]; // Associated exercise class IDs
   tagIds: number[]; // Associated tag IDs
   usesWeights?: boolean;
