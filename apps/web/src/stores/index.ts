@@ -11,3 +11,4 @@ export { useNotificationsStore } from './notificationsStore';
 export { useAuthStore } from './authStore';
 export { useThemeStore } from './themeStore';
 export { useSyncStatusStore } from './syncStatusStore';
+export { useSpotifyStore } from './spotifyStore';

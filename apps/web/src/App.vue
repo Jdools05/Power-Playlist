@@ -5,9 +5,9 @@
   It coordinates between playlist list, detail, and form views.
 -->
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore, useAuthStore } from './stores';
+import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore, useAuthStore, useSpotifyStore } from './stores';
 import CompactNav from './components/CompactNav.vue';
 import PlaylistList from './components/PlaylistList.vue';
 import PlaylistForm from './components/PlaylistForm.vue';
@@ -21,7 +21,6 @@ import Notification from './components/Notification.vue';
 import Settings from './components/Settings.vue';
 import ConflictResolutionModal from './components/ConflictResolutionModal.vue';
 import SyncStatus from './components/SyncStatus.vue';
-import SpotifySandbox from './components/SpotifySandbox.vue';
 import type { Playlist, Song } from './types';
 
 // Router and route
@@ -34,7 +33,7 @@ const songsStore = useSongsStore();
 const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
 const authStore = useAuthStore();
-
+const spotifyStore = useSpotifyStore();
 // Track if initial data has loaded
 const isInitialized = ref(false);
 
@@ -79,8 +78,6 @@ const headerTitle = computed(() => {
       return 'Manage Classes';
     case 'settings':
       return 'Settings';
-    case 'spotify':
-      return 'Spotify Sandbox';
     default:
       return 'Power Playlist';
   }
@@ -88,7 +85,7 @@ const headerTitle = computed(() => {
 
 // Compute current section based on route meta
 const activeSection = computed(() => {
-  return route.meta.section as 'playlists' | 'songs' | 'tags' | 'classes' | 'settings' | 'spotify' || 'playlists';
+  return route.meta.section as 'playlists' | 'songs' | 'tags' | 'classes' | 'settings' || 'playlists';
 });
 
 /**
@@ -109,8 +106,26 @@ onMounted(async () => {
     tagsStore.loadTags(),
   ]);
   
+  // Check Spotify connection if user is authenticated
+  if (authStore.isAuthenticated) {
+    await spotifyStore.checkConnection();
+  }
+  
   isInitialized.value = true;
 });
+
+watch(
+  () => authStore.isAuthenticated,
+  async (isAuthenticated, wasAuthenticated) => {
+    if (isAuthenticated && !spotifyStore.lastChecked) {
+      await spotifyStore.checkConnection();
+    }
+
+    if (!isAuthenticated && wasAuthenticated) {
+      spotifyStore.reset();
+    }
+  }
+);
 
 /**
  * Navigate to create playlist form.
@@ -321,10 +336,6 @@ function handleCancel() {
         <Settings />
       </template>
 
-      <!-- Spotify Sandbox -->
-      <template v-else-if="route.name === 'spotify'">
-        <SpotifySandbox />
-      </template>
     </main>
 
     <!-- Footer -->
@@ -436,4 +447,3 @@ function handleCancel() {
   margin: 0;
 }
 </style>
-

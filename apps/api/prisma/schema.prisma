@@ -69,6 +69,7 @@ model Song {
   name            String
   durationSeconds Int
   spotifyId       String?
+  albumArtUrl     String?
   usesWeights     Boolean?
   weightCategory  WeightCategory?
   createdAt       DateTime        @default(now())
