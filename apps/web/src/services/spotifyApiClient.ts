@@ -79,19 +79,21 @@ function handleApiError(response: Response): void {
 /**
  * Search for tracks on Spotify
  * 
+ * Note: Spotify's search endpoint has a maximum limit of 10 results per page.
+ * 
  * @param query - Search query string
- * @param limit - Number of results to return (default: 20)
+ * @param limit - Number of results to return (max 10, default: 10)
  * @param offset - Pagination offset (default: 0)
  * @returns Search results with tracks and pagination info
  */
 export async function searchTracks(
   query: string,
-  limit: number = 20,
+  limit: number = 10,
   offset: number = 0
 ): Promise<SpotifySearchResult> {
   const params = new URLSearchParams({
     q: query,
-    limit: limit.toString(),
+    limit: Math.min(limit, 10).toString(), // Spotify search max is 10
     offset: offset.toString(),
   });
 

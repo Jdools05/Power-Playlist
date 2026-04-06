@@ -198,19 +198,20 @@ async function makeSpotifyRequest<T>(
 /**
  * Searches for tracks on Spotify matching the given query.
  * 
+ * Note: Spotify's search endpoint has a maximum limit of 10 results per page.
  * Returns normalized track data with pagination support.
  * Automatically retries on rate limits and server errors.
  * 
  * @param userId - Power Playlist user ID
  * @param query - Search query string
- * @param limit - Number of results to return (max 50)
+ * @param limit - Number of results to return (max 10)
  * @param offset - Offset for pagination
  * @returns Normalized search results with tracks and pagination info
  */
 export async function searchTracks(
   userId: string,
   query: string,
-  limit: number = 20,
+  limit: number = 10,
   offset: number = 0
 ): Promise<SpotifySearchResult> {
   const response = await makeSpotifyRequest<SpotifySearchResponse>(
@@ -219,7 +220,7 @@ export async function searchTracks(
     {
       q: query,
       type: 'track',
-      limit: Math.min(limit, 50),
+      limit: Math.min(limit, 10), // Spotify search max limit is 10
       offset,
     }
   );
@@ -342,7 +343,7 @@ interface SpotifyPlaylistFull {
   id: string;
   name: string;
   description: string | null;
-  tracks: {
+  tracks?: {
     total: number;
   };
   images: SpotifyImage[];
@@ -389,8 +390,8 @@ export async function getUserPlaylists(
       id: playlist.id,
       name: playlist.name,
       description: playlist.description,
-      trackCount: playlist.tracks.total,
-      images: playlist.images,
+      trackCount: playlist.tracks?.total || 0,
+      images: playlist.images || [],
       spotifyUri: playlist.uri,
       externalUrl: playlist.external_urls.spotify,
     })),

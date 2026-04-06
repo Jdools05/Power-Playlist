@@ -75,11 +75,11 @@
               Previous
             </button>
             <span class="page-info">
-              Page {{ Math.floor(searchOffset / 20) + 1 }}
+              Page {{ Math.floor(searchOffset / 10) + 1 }}
             </span>
             <button
               @click="nextPage"
-              :disabled="searchOffset + 20 >= searchTotal || searching"
+              :disabled="searchOffset + 10 >= searchTotal || searching"
               class="btn btn-secondary"
             >
               Next
@@ -329,7 +329,7 @@ async function handleSearch() {
   error.value = '';
 
   try {
-    const result = await spotifyApi.searchTracks(searchQuery.value, 20, searchOffset.value);
+    const result = await spotifyApi.searchTracks(searchQuery.value, 10, searchOffset.value);
     searchResults.value = result.tracks;
     searchTotal.value = result.total;
   } catch (err: any) {
@@ -346,12 +346,12 @@ async function handleSearch() {
 }
 
 async function nextPage() {
-  searchOffset.value += 20;
+  searchOffset.value += 10;
   await handleSearch();
 }
 
 async function previousPage() {
-  searchOffset.value = Math.max(0, searchOffset.value - 20);
+  searchOffset.value = Math.max(0, searchOffset.value - 10);
   await handleSearch();
 }
 
@@ -453,17 +453,19 @@ function getKeyName(key: number): string {
 
 <style scoped>
 .spotify-sandbox {
-  padding: 2rem;
+  padding: 2rem 1rem;
   max-width: 1200px;
   margin: 0 auto;
 }
 
 h1 {
   margin-bottom: 0.5rem;
+  color: var(--color-heading);
+  font-size: 2rem;
 }
 
 .description {
-  color: #666;
+  color: var(--color-text-light);
   margin-bottom: 2rem;
 }
 
@@ -474,16 +476,17 @@ h1 {
   padding: 1rem;
   border-radius: 8px;
   margin-bottom: 2rem;
+  border: 1px solid var(--color-border);
 }
 
 .connection-status.connected {
-  background-color: #d4edda;
-  border: 1px solid #c3e6cb;
+  background-color: rgba(46, 204, 113, 0.1);
+  border-color: var(--color-success);
 }
 
 .connection-status.disconnected {
-  background-color: #f8d7da;
-  border: 1px solid #f5c6cb;
+  background-color: rgba(231, 76, 60, 0.1);
+  border-color: var(--color-error);
 }
 
 .status-indicator {
@@ -496,30 +499,31 @@ h1 {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background-color: currentColor;
 }
 
 .connected .status-dot {
-  color: #28a745;
+  background-color: var(--color-success);
 }
 
 .disconnected .status-dot {
-  color: #dc3545;
+  background-color: var(--color-error);
 }
 
 .status-text {
   font-weight: 600;
+  color: var(--color-text);
 }
 
 .error-message {
-  background-color: #f8d7da;
-  color: #721c24;
+  background-color: rgba(231, 76, 60, 0.1);
+  color: var(--color-error);
   padding: 1rem;
   border-radius: 8px;
   margin-bottom: 2rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  border: 1px solid var(--color-error);
 }
 
 .btn-close {
@@ -527,18 +531,33 @@ h1 {
   border: none;
   font-size: 1.5rem;
   cursor: pointer;
-  color: #721c24;
+  color: var(--color-error);
+  padding: 0 0.5rem;
+}
+
+.btn-close:hover {
+  opacity: 0.7;
 }
 
 .feature-section {
-  margin-bottom: 3rem;
+  margin-bottom: 2rem;
   padding: 1.5rem;
-  background-color: #f8f9fa;
+  background-color: var(--color-background-soft);
   border-radius: 8px;
+  border: 1px solid var(--color-border);
 }
 
 .feature-section h2 {
   margin-bottom: 1rem;
+  color: var(--color-heading);
+  font-size: 1.5rem;
+}
+
+.feature-section h3 {
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+  color: var(--color-heading);
+  font-size: 1.2rem;
 }
 
 .search-box {
@@ -550,42 +569,52 @@ h1 {
 .search-input {
   flex: 1;
   padding: 0.75rem;
-  border: 1px solid #ddd;
-  border-radius: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
   font-size: 1rem;
+  background-color: var(--color-background);
+  color: var(--color-text);
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: var(--color-primary);
 }
 
 .btn {
-  padding: 0.75rem 1.5rem;
+  padding: 0.75rem 1.25rem;
   border: none;
-  border-radius: 4px;
+  border-radius: 8px;
   cursor: pointer;
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 500;
-  transition: background-color 0.2s;
+  transition: background-color 0.2s, transform 0.1s;
 }
 
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+  transform: none;
 }
 
 .btn-primary {
-  background-color: #1db954;
-  color: white;
+  background-color: var(--color-primary);
+  color: var(--color-text-inverted);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: #1ed760;
+  background-color: var(--color-primary-hover);
+  transform: translateY(-1px);
 }
 
 .btn-secondary {
-  background-color: #6c757d;
-  color: white;
+  background-color: var(--color-secondary);
+  color: var(--color-text);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background-color: #5a6268;
+  background-color: var(--color-secondary-hover);
+  transform: translateY(-1px);
 }
 
 .results {
@@ -606,16 +635,17 @@ h1 {
   align-items: center;
   gap: 1rem;
   padding: 1rem;
-  background-color: white;
+  background-color: var(--color-background);
   border-radius: 8px;
+  border: 1px solid var(--color-border);
   cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
+  transition: transform 0.2s, border-color 0.2s;
 }
 
 .track-item:hover,
 .playlist-item:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  border-color: var(--color-primary);
 }
 
 .track-image,
@@ -624,33 +654,37 @@ h1 {
   height: 60px;
   border-radius: 4px;
   object-fit: cover;
+  border: 1px solid var(--color-border);
 }
 
 .track-info,
 .playlist-info {
   flex: 1;
+  min-width: 0;
 }
 
 .track-name,
 .playlist-name {
   font-weight: 600;
   margin-bottom: 0.25rem;
+  color: var(--color-heading);
 }
 
 .track-artists,
 .playlist-description {
-  color: #666;
+  color: var(--color-text-light);
   font-size: 0.9rem;
+  margin-bottom: 0.25rem;
 }
 
 .track-album,
 .playlist-tracks {
-  color: #999;
+  color: var(--color-text-light);
   font-size: 0.85rem;
 }
 
 .track-duration {
-  color: #666;
+  color: var(--color-text-light);
   font-size: 0.9rem;
 }
 
@@ -664,14 +698,16 @@ h1 {
 
 .page-info {
   font-weight: 500;
+  color: var(--color-text);
 }
 
 .track-details {
   display: flex;
   gap: 2rem;
   padding: 1.5rem;
-  background-color: white;
+  background-color: var(--color-background);
   border-radius: 8px;
+  border: 1px solid var(--color-border);
   margin-bottom: 1.5rem;
 }
 
@@ -680,6 +716,7 @@ h1 {
   height: 200px;
   border-radius: 8px;
   object-fit: cover;
+  border: 1px solid var(--color-border);
 }
 
 .track-detail-info {
@@ -688,10 +725,16 @@ h1 {
 
 .track-detail-info h3 {
   margin-bottom: 1rem;
+  color: var(--color-heading);
 }
 
 .track-detail-info p {
   margin-bottom: 0.5rem;
+  color: var(--color-text);
+}
+
+.track-detail-info strong {
+  color: var(--color-heading);
 }
 
 .track-detail-info .btn {
@@ -701,8 +744,13 @@ h1 {
 
 .audio-features {
   padding: 1.5rem;
-  background-color: white;
+  background-color: var(--color-background);
   border-radius: 8px;
+  border: 1px solid var(--color-border);
+}
+
+.audio-features h3 {
+  color: var(--color-heading);
 }
 
 .features-grid {
@@ -716,16 +764,38 @@ h1 {
   display: flex;
   justify-content: space-between;
   padding: 0.75rem;
-  background-color: #f8f9fa;
+  background-color: var(--color-background-soft);
   border-radius: 4px;
+  border: 1px solid var(--color-border);
 }
 
 .feature-label {
   font-weight: 500;
+  color: var(--color-text);
 }
 
 .feature-value {
-  color: #1db954;
+  color: var(--color-primary);
   font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .spotify-sandbox {
+    padding: 1rem 0.5rem;
+  }
+
+  .track-details {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .track-detail-image {
+    width: 150px;
+    height: 150px;
+  }
+
+  .features-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
