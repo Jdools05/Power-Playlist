@@ -5,9 +5,10 @@
   Supports selecting exercise classes and optional Spotify ID.
 -->
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import { useSongsStore, useClassesStore, useTagsStore } from '../stores';
-import type { WeightCategory } from 'shared';
+import { ref, computed, onMounted, watch } from 'vue';
+import { useSongsStore, useClassesStore, useTagsStore, useAuthStore, useNotificationsStore } from '../stores';
+import type { WeightCategory, SpotifyTrack } from '@power-playlist/shared';
+import * as spotifyApi from '../services/spotifyApiClient';
 
 // Events emitted to parent
 const emit = defineEmits<{
@@ -18,23 +19,138 @@ const emit = defineEmits<{
 const songsStore = useSongsStore();
 const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
+const authStore = useAuthStore();
+const notificationsStore = useNotificationsStore();
+
+// Spotify state
+const isSpotifyConnected = ref(false);
+const useSpotifyMode = ref(false);
+const spotifySearchQuery = ref('');
+const spotifySearchResults = ref<any[]>([]);
+const spotifySearching = ref(false);
+const spotifyError = ref('');
+const searchDebounceTimeout = ref<ReturnType<typeof setTimeout> | null>(null);
+const selectedSpotifyTrack = ref<any | null>(null);
 
 // Form state
 const name = ref('');
 const durationMinutes = ref(3);
 const durationSeconds = ref(30);
 const spotifyId = ref('');
+const albumArtUrl = ref('');
 const selectedClassIds = ref<number[]>([]);
 const selectedTagIds = ref<number[]>([]);
 const usesWeights = ref(false);
 const weightCategory = ref<WeightCategory>('normal');
 const isSubmitting = ref(false);
+const fromSpotify = ref(false);
 
 // Computed total duration in seconds
 const totalDurationSeconds = computed(() => {
   return (durationMinutes.value * 60) + durationSeconds.value;
 });
 
+// Check Spotify connection on mount
+onMounted(async () => {
+  if (authStore.isAuthenticated) {
+    try {
+      isSpotifyConnected.value = await spotifyApi.isSpotifyConnected();
+    } catch (error) {
+      console.error('Failed to check Spotify connection:', error);
+    }
+  }
+});
+
+// Watch search query for debounced search
+watch(spotifySearchQuery, () => {
+  if (searchDebounceTimeout.value) {
+    clearTimeout(searchDebounceTimeout.value);
+  }
+
+  searchDebounceTimeout.value = setTimeout(async () => {
+    if (spotifySearchQuery.value.trim() && useSpotifyMode.value) {
+      await performSpotifySearch();
+    } else {
+      spotifySearchResults.value = [];
+    }
+  }, 300);
+});
+
+/**
+ * Perform Spotify search
+ */
+async function performSpotifySearch() {
+  spotifySearching.value = true;
+  spotifyError.value = '';
+
+  try {
+    const result = await spotifyApi.searchTracks(spotifySearchQuery.value, 5);
+    spotifySearchResults.value = result.tracks;
+  } catch (error: any) {
+    spotifyError.value = error.message || 'Failed to search Spotify';
+    spotifySearchResults.value = [];
+  } finally {
+    spotifySearching.value = false;
+  }
+}
+
+/**
+ * Select a Spotify track and auto-fill form
+ */
+function selectSpotifyTrack(track: any) {
+  selectedSpotifyTrack.value = track;
+  fromSpotify.value = true;
+
+  // Auto-fill form fields
+  name.value = track.name;
+  const totalSeconds = track.durationSeconds;
+  durationMinutes.value = Math.floor(totalSeconds / 60);
+  durationSeconds.value = totalSeconds % 60;
+  spotifyId.value = track.id;
+  
+  // Get album art URL (use largest image)
+  if (track.images && track.images.length > 0) {
+    albumArtUrl.value = track.images[0].url;
+  }
+
+  // Clear search
+  spotifySearchQuery.value = '';
+  spotifySearchResults.value = [];
+}
+
+/**
+ * Clear Spotify selection and switch to manual mode
+ */
+function clearSpotifySelection() {
+  selectedSpotifyTrack.value = null;
+  fromSpotify.value = false;
+  useSpotifyMode.value = false;
+}
+
+/**
+ * Toggle between Spotify and Manual mode
+ */
+function toggleMode() {
+  useSpotifyMode.value = !useSpotifyMode.value;
+  if (useSpotifyMode.value) {
+    spotifySearchQuery.value = '';
+    spotifySearchResults.value = [];
+    selectedSpotifyTrack.value = null;
+  }
+}
+
+/**
+ * Format duration for display
+ */
+function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Reset form to initial state.
+ */
 /**
  * Reset form to initial state.
  */
@@ -43,10 +159,15 @@ function resetForm() {
   durationMinutes.value = 3;
   durationSeconds.value = 30;
   spotifyId.value = '';
+  albumArtUrl.value = '';
   selectedClassIds.value = [];
   selectedTagIds.value = [];
   usesWeights.value = false;
   weightCategory.value = 'normal';
+  selectedSpotifyTrack.value = null;
+  fromSpotify.value = false;
+  spotifySearchQuery.value = '';
+  spotifySearchResults.value = [];
 }
 
 /**
@@ -93,13 +214,25 @@ function isTagSelected(tagId: number): boolean {
 async function handleSubmit() {
   // Validate required fields
   if (!name.value.trim()) {
-    alert('Please enter a song name');
+    notificationsStore.showNotification('Please enter a song name', 'error');
     return;
   }
 
   if (totalDurationSeconds.value <= 0) {
-    alert('Please enter a valid duration');
+    notificationsStore.showNotification('Please enter a valid duration', 'error');
     return;
+  }
+
+  // Check for duplicate Spotify ID
+  if (spotifyId.value.trim()) {
+    const existingSong = songsStore.songs.find(s => s.spotifyId === spotifyId.value.trim());
+    if (existingSong) {
+      notificationsStore.showNotification(
+        `Song "${existingSong.name}" already exists with this Spotify track`,
+        'error'
+      );
+      return;
+    }
   }
 
   isSubmitting.value = true;
@@ -109,16 +242,19 @@ async function handleSubmit() {
       name: name.value.trim(),
       durationSeconds: totalDurationSeconds.value,
       spotifyId: spotifyId.value.trim() || undefined,
+      albumArtUrl: albumArtUrl.value.trim() || undefined,
       classIds: [...selectedClassIds.value],
       tagIds: [...selectedTagIds.value],
       usesWeights: usesWeights.value,
       weightCategory: usesWeights.value ? weightCategory.value : undefined,
     });
 
+    notificationsStore.showNotification('Song added successfully!', 'success');
     emit('saved');
     resetForm();
   } catch (error) {
     console.error('Failed to add song:', error);
+    notificationsStore.showNotification('Failed to add song', 'error');
   } finally {
     isSubmitting.value = false;
   }
@@ -137,6 +273,86 @@ function handleCancel() {
   <div class="song-form">
     <h2>Add Song</h2>
     
+    <!-- Spotify/Manual Mode Toggle (only if Spotify connected) -->
+    <div v-if="isSpotifyConnected && authStore.isAuthenticated" class="mode-toggle">
+      <button
+        type="button"
+        @click="toggleMode"
+        :class="['btn-mode', { active: useSpotifyMode }]"
+        :disabled="fromSpotify"
+      >
+        🎧 Spotify Search
+      </button>
+      <button
+        type="button"
+        @click="toggleMode"
+        :class="['btn-mode', { active: !useSpotifyMode }]"
+        :disabled="fromSpotify"
+      >
+        ✏️ Manual Entry
+      </button>
+    </div>
+
+    <!-- Spotify Search Section -->
+    <div v-if="useSpotifyMode && isSpotifyConnected" class="spotify-search-section">
+      <div class="search-box">
+        <input
+          v-model="spotifySearchQuery"
+          type="text"
+          placeholder="Search Spotify tracks..."
+          class="spotify-search-input"
+        />
+        <span v-if="spotifySearching" class="search-loading">🔍</span>
+      </div>
+
+      <div v-if="spotifyError" class="spotify-error">
+        {{ spotifyError }}
+      </div>
+
+      <div v-if="spotifySearchResults.length > 0" class="spotify-results">
+        <div
+          v-for="track in spotifySearchResults"
+          :key="track.id"
+          @click="selectSpotifyTrack(track)"
+          class="spotify-track"
+        >
+          <img
+            v-if="track.images && track.images[0]"
+            :src="track.images[track.images.length - 1].url"
+            :alt="track.album"
+            class="track-image"
+          />
+          <div v-else class="track-image-placeholder">🎵</div>
+          
+          <div class="track-details">
+            <div class="track-name">{{ track.name }}</div>
+            <div class="track-artist">{{ track.artists.join(', ') }}</div>
+            <div class="track-album">{{ track.album }}</div>
+          </div>
+          
+          <div class="track-duration">{{ formatDuration(track.durationSeconds) }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Selected Spotify Track Banner -->
+    <div v-if="selectedSpotifyTrack && fromSpotify" class="selected-spotify-banner">
+      <img
+        v-if="selectedSpotifyTrack.images && selectedSpotifyTrack.images[0]"
+        :src="selectedSpotifyTrack.images[0].url"
+        :alt="selectedSpotifyTrack.album"
+        class="banner-image"
+      />
+      <div class="banner-info">
+        <div class="banner-title">✓ Selected from Spotify</div>
+        <div class="banner-track">{{ selectedSpotifyTrack.name }}</div>
+        <div class="banner-artist">{{ selectedSpotifyTrack.artists.join(', ') }}</div>
+      </div>
+      <button type="button" @click="clearSpotifySelection" class="btn-clear-spotify">
+        ✕ Clear & Edit Manually
+      </button>
+    </div>
+    
     <form @submit.prevent="handleSubmit">
       <!-- Song Name -->
       <div class="form-group">
@@ -148,6 +364,8 @@ function handleCancel() {
           placeholder="e.g., Uptown Funk"
           required
           :disabled="isSubmitting"
+          :readonly="fromSpotify"
+          :class="{ 'from-spotify': fromSpotify }"
         />
       </div>
       
@@ -162,6 +380,8 @@ function handleCancel() {
               min="0"
               max="59"
               :disabled="isSubmitting"
+              :readonly="fromSpotify"
+              :class="{ 'from-spotify': fromSpotify }"
             />
             <span>min</span>
           </div>
@@ -172,26 +392,16 @@ function handleCancel() {
               min="0"
               max="59"
               :disabled="isSubmitting"
+              :readonly="fromSpotify"
+              :class="{ 'from-spotify': fromSpotify }"
             />
             <span>sec</span>
           </div>
         </div>
       </div>
       
-      <!-- Spotify ID (optional) -->
-      <div class="form-group">
-        <label for="spotify-id">Spotify Track ID</label>
-        <input
-          id="spotify-id"
-          v-model="spotifyId"
-          type="text"
-          placeholder="Optional - for future Spotify integration"
-          :disabled="isSubmitting"
-        />
-        <small class="hint">
-          You can find this in a Spotify track URL after "track/"
-        </small>
-      </div>
+      <!-- Spotify ID (hidden, auto-filled) -->
+      <input v-if="spotifyId" type="hidden" v-model="spotifyId" />
 
       <!-- Weights -->
       <div class="form-group">
@@ -373,6 +583,8 @@ input:disabled {
   display: flex;
   gap: 1rem;
 }
+</style>
+
 
 .duration-field {
   display: flex;
@@ -486,5 +698,256 @@ input:disabled {
 
 .btn-secondary:hover:not(:disabled) {
   background-color: var(--color-secondary-hover);
+}
+
+/* Spotify Mode Toggle */
+.mode-toggle {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  padding: 0.5rem;
+  background-color: var(--color-background-soft);
+  border-radius: 8px;
+}
+
+.btn-mode {
+  flex: 1;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background-color: var(--color-background);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 0.95rem;
+}
+
+.btn-mode.active {
+  background-color: var(--color-primary);
+  color: var(--color-text-inverted);
+  border-color: var(--color-primary);
+}
+
+.btn-mode:hover:not(:disabled):not(.active) {
+  background-color: var(--color-background-mute);
+  border-color: var(--color-border-hover);
+}
+
+.btn-mode:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Spotify Search Section */
+.spotify-search-section {
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  border: 2px dashed var(--color-border);
+  border-radius: 8px;
+  background-color: var(--color-background-soft);
+}
+
+.search-box {
+  position: relative;
+  margin-bottom: 1rem;
+}
+
+.spotify-search-input {
+  width: 100%;
+  padding: 0.75rem 2.5rem 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font-size: 1rem;
+  background-color: var(--color-background);
+  color: var(--color-text);
+}
+
+.search-loading {
+  position: absolute;
+  right: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: translateY(-50%) rotate(0deg); }
+  to { transform: translateY(-50%) rotate(360deg); }
+}
+
+.spotify-error {
+  padding: 0.75rem;
+  background-color: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 6px;
+  color: #ef4444;
+  font-size: 0.9rem;
+}
+
+.spotify-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.spotify-track {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background-color: var(--color-background);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.spotify-track:hover {
+  background-color: var(--color-background-mute);
+  border-color: var(--color-primary);
+  transform: translateX(4px);
+}
+
+.track-image {
+  width: 50px;
+  height: 50px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.track-image-placeholder {
+  width: 50px;
+  height: 50px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-background-mute);
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+
+.track-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.track-name {
+  font-weight: 600;
+  color: var(--color-heading);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-artist {
+  font-size: 0.9rem;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-album {
+  font-size: 0.85rem;
+  color: var(--color-text-light);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-duration {
+  font-size: 0.9rem;
+  color: var(--color-text-light);
+  flex-shrink: 0;
+}
+
+/* Selected Spotify Banner */
+.selected-spotify-banner {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+  background: linear-gradient(135deg, rgba(30, 215, 96, 0.1) 0%, rgba(30, 215, 96, 0.05) 100%);
+  border: 2px solid rgba(30, 215, 96, 0.3);
+  border-radius: 8px;
+}
+
+.banner-image {
+  width: 80px;
+  height: 80px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.banner-info {
+  flex: 1;
+}
+
+.banner-title {
+  font-size: 0.85rem;
+  color: #1ed760;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.banner-track {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--color-heading);
+  margin-bottom: 0.25rem;
+}
+
+.banner-artist {
+  font-size: 0.9rem;
+  color: var(--color-text);
+}
+
+.btn-clear-spotify {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background-color: var(--color-background);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.btn-clear-spotify:hover {
+  background-color: var(--color-background-mute);
+  border-color: var(--color-border-hover);
+}
+
+/* Form fields from Spotify */
+input.from-spotify {
+  background-color: rgba(30, 215, 96, 0.05);
+  border-color: rgba(30, 215, 96, 0.3);
+}
+
+input.from-spotify:focus {
+  border-color: rgba(30, 215, 96, 0.5);
+  box-shadow: 0 0 0 3px rgba(30, 215, 96, 0.1);
+}
+
+@media (max-width: 640px) {
+  .selected-spotify-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .btn-clear-spotify {
+    width: 100%;
+  }
+
+  .mode-toggle {
+    flex-direction: column;
+  }
 }
 </style>
