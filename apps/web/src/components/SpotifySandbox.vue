@@ -423,6 +423,9 @@ async function loadPlaylists() {
 
 async function loadPlaylistTracks(playlistId: string) {
   error.value = '';
+  // Clear previous playlist tracks
+  playlistTracks.value = [];
+  playlistTracksTotal.value = 0;
 
   try {
     const result = await spotifyApi.getPlaylistTracks(playlistId, 50, 0);
@@ -433,7 +436,8 @@ async function loadPlaylistTracks(playlistId: string) {
       error.value = err.message;
       isConnected.value = false;
     } else {
-      error.value = 'Failed to load playlist tracks';
+      // Show the specific error message (e.g., "This playlist is not accessible")
+      error.value = err.message || 'Failed to load playlist tracks';
     }
     console.error(err);
   }

@@ -64,15 +64,31 @@ export async function disconnectSpotify(): Promise<void> {
 }
 
 /**
- * Handle API errors, particularly 401 Unauthorized
+ * Handle API errors, particularly 401 Unauthorized and 403 Forbidden
  */
-function handleApiError(response: Response): void {
+async function handleApiError(response: Response): Promise<void> {
   if (response.status === 401) {
     throw new SpotifyAuthError('Spotify authentication required. Please reconnect.');
   }
   
+  if (response.status === 403) {
+    // Try to get the error message from response
+    try {
+      const data = await response.json();
+      throw new Error(data.error || 'Access to this Spotify resource is forbidden.');
+    } catch (e) {
+      throw new Error('Access to this Spotify resource is forbidden.');
+    }
+  }
+  
   if (!response.ok) {
-    throw new Error(`Spotify API error: ${response.statusText}`);
+    // Try to get error message from response
+    try {
+      const data = await response.json();
+      throw new Error(data.error || `Spotify API error: ${response.statusText}`);
+    } catch (e) {
+      throw new Error(`Spotify API error: ${response.statusText}`);
+    }
   }
 }
 
@@ -104,7 +120,7 @@ export async function searchTracks(
     }
   );
 
-  handleApiError(response);
+  await handleApiError(response);
   return response.json();
 }
 
@@ -122,7 +138,7 @@ export async function getTrack(trackId: string): Promise<SpotifyTrack> {
     }
   );
 
-  handleApiError(response);
+  await handleApiError(response);
   return response.json();
 }
 
@@ -140,7 +156,7 @@ export async function getAudioFeatures(trackId: string): Promise<SpotifyAudioFea
     }
   );
 
-  handleApiError(response);
+  await handleApiError(response);
   return response.json();
 }
 
@@ -167,7 +183,7 @@ export async function getSavedTracks(
     }
   );
 
-  handleApiError(response);
+  await handleApiError(response);
   return response.json();
 }
 
@@ -194,7 +210,7 @@ export async function getUserPlaylists(
     }
   );
 
-  handleApiError(response);
+  await handleApiError(response);
   return response.json();
 }
 
@@ -223,6 +239,6 @@ export async function getPlaylistTracks(
     }
   );
 
-  handleApiError(response);
+  await handleApiError(response);
   return response.json();
 }

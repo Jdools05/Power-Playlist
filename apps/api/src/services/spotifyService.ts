@@ -431,7 +431,7 @@ export async function getPlaylistTracks(
 ): Promise<SpotifySearchResult> {
   const response = await makeSpotifyRequest<SpotifyPlaylistTracksResponse>(
     userId,
-    `/playlists/${playlistId}/tracks`,
+    `/playlists/${playlistId}/items`,
     {
       limit: Math.min(limit, 50),
       offset,
@@ -439,7 +439,9 @@ export async function getPlaylistTracks(
   );
 
   return {
-    tracks: response.items.map(item => transformTrack(item.track)),
+    tracks: response.items
+      .filter(item => item.track) // Filter out null tracks
+      .map(item => transformTrack(item.track)),
     total: response.total,
     limit: response.limit,
     offset: response.offset,
