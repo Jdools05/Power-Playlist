@@ -9,7 +9,7 @@ import { ref, watch } from 'vue';
 import { useSongsStore, usePlaylistsStore, useAuthStore } from '../stores';
 
 const emit = defineEmits<{
-  (e: 'navigate', view: 'playlists' | 'songs' | 'tags' | 'classes' | 'settings'): void;
+  (e: 'navigate', view: 'playlists' | 'songs' | 'tags' | 'classes' | 'settings' | 'spotify'): void;
 }>();
 
 const songsStore = useSongsStore();
@@ -17,7 +17,7 @@ const playlistsStore = usePlaylistsStore();
 const authStore = useAuthStore();
 
 defineProps<{
-  currentSection?: 'playlists' | 'songs' | 'tags' | 'classes' | 'settings';
+  currentSection?: 'playlists' | 'songs' | 'tags' | 'classes' | 'settings' | 'spotify';
   title?: string;
 }>();
 
@@ -83,6 +83,14 @@ watch(isExpanded, (expanded) => {
           title="Exercise Classes"
         >
           💪 <span class="nav-label">Classes</span>
+        </button>
+        <button
+          class="nav-link"
+          :class="{ active: currentSection === 'spotify' }"
+          @click="emit('navigate', 'spotify')"
+          title="Spotify Sandbox"
+        >
+          🎧 <span class="nav-label">Spotify</span>
         </button>
       </nav>
 
@@ -321,7 +329,8 @@ watch(isExpanded, (expanded) => {
   }
 
   .nav-center .nav-link:nth-child(3),
-  .nav-center .nav-link:nth-child(4) {
+  .nav-center .nav-link:nth-child(4),
+  .nav-center .nav-link:nth-child(5) {
     grid-column: span 1;
   }
 

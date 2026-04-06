@@ -71,6 +71,12 @@ const routes: RouteRecordRaw[] = [
     name: 'settings',
     component: { template: '<div />' },
     meta: { section: 'settings' }
+  },
+  {
+    path: '/spotify',
+    name: 'spotify',
+    component: { template: '<div />' },
+    meta: { section: 'spotify' }
   }
 ];
 

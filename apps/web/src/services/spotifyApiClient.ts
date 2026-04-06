@@ -1,0 +1,226 @@
+/**
+ * Spotify API Client
+ * 
+ * Frontend client for interacting with Spotify-related backend endpoints.
+ * Handles authentication, search, track details, playlists, and saved tracks.
+ * Automatically triggers reconnect flow on 401 errors.
+ */
+
+import { API_BASE_URL } from '../config';
+import type {
+  SpotifyTrack,
+  SpotifySearchResult,
+  SpotifyPlaylist,
+  SpotifyPlaylistsResult,
+  SpotifyAudioFeatures,
+} from '@power-playlist/shared';
+
+export class SpotifyAuthError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SpotifyAuthError';
+  }
+}
+
+/**
+ * Check if user has Spotify connected by checking session
+ */
+export async function isSpotifyConnected(): Promise<boolean> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/me`, {
+      credentials: 'include',
+    });
+    
+    if (response.ok) {
+      const data = await response.json();
+      return data.spotifyConnected === true;
+    }
+    return false;
+  } catch (error) {
+    console.error('Error checking Spotify connection status:', error);
+    return false;
+  }
+}
+
+/**
+ * Initiate Spotify OAuth login flow
+ */
+export function connectSpotify(): void {
+  window.location.href = `${API_BASE_URL}/v1/auth/spotify`;
+}
+
+/**
+ * Disconnect Spotify account
+ */
+export async function disconnectSpotify(): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/v1/auth/spotify/disconnect`, {
+    method: 'POST',
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    throw new Error('Failed to disconnect Spotify');
+  }
+}
+
+/**
+ * Handle API errors, particularly 401 Unauthorized
+ */
+function handleApiError(response: Response): void {
+  if (response.status === 401) {
+    throw new SpotifyAuthError('Spotify authentication required. Please reconnect.');
+  }
+  
+  if (!response.ok) {
+    throw new Error(`Spotify API error: ${response.statusText}`);
+  }
+}
+
+/**
+ * Search for tracks on Spotify
+ * 
+ * @param query - Search query string
+ * @param limit - Number of results to return (default: 20)
+ * @param offset - Pagination offset (default: 0)
+ * @returns Search results with tracks and pagination info
+ */
+export async function searchTracks(
+  query: string,
+  limit: number = 20,
+  offset: number = 0
+): Promise<SpotifySearchResult> {
+  const params = new URLSearchParams({
+    q: query,
+    limit: limit.toString(),
+    offset: offset.toString(),
+  });
+
+  const response = await fetch(
+    `${API_BASE_URL}/v1/spotify/search/tracks?${params}`,
+    {
+      credentials: 'include',
+    }
+  );
+
+  handleApiError(response);
+  return response.json();
+}
+
+/**
+ * Get details for a specific track
+ * 
+ * @param trackId - Spotify track ID
+ * @returns Track details
+ */
+export async function getTrack(trackId: string): Promise<SpotifyTrack> {
+  const response = await fetch(
+    `${API_BASE_URL}/v1/spotify/tracks/${trackId}`,
+    {
+      credentials: 'include',
+    }
+  );
+
+  handleApiError(response);
+  return response.json();
+}
+
+/**
+ * Get audio features for a track (tempo, energy, danceability, etc.)
+ * 
+ * @param trackId - Spotify track ID
+ * @returns Audio features data
+ */
+export async function getAudioFeatures(trackId: string): Promise<SpotifyAudioFeatures> {
+  const response = await fetch(
+    `${API_BASE_URL}/v1/spotify/audio-features/${trackId}`,
+    {
+      credentials: 'include',
+    }
+  );
+
+  handleApiError(response);
+  return response.json();
+}
+
+/**
+ * Get user's saved tracks (liked songs)
+ * 
+ * @param limit - Number of results to return (default: 20)
+ * @param offset - Pagination offset (default: 0)
+ * @returns Search results with tracks and pagination info
+ */
+export async function getSavedTracks(
+  limit: number = 20,
+  offset: number = 0
+): Promise<SpotifySearchResult> {
+  const params = new URLSearchParams({
+    limit: limit.toString(),
+    offset: offset.toString(),
+  });
+
+  const response = await fetch(
+    `${API_BASE_URL}/v1/spotify/me/tracks?${params}`,
+    {
+      credentials: 'include',
+    }
+  );
+
+  handleApiError(response);
+  return response.json();
+}
+
+/**
+ * Get user's Spotify playlists
+ * 
+ * @param limit - Number of results to return (default: 20)
+ * @param offset - Pagination offset (default: 0)
+ * @returns Playlists with pagination info
+ */
+export async function getUserPlaylists(
+  limit: number = 20,
+  offset: number = 0
+): Promise<SpotifyPlaylistsResult> {
+  const params = new URLSearchParams({
+    limit: limit.toString(),
+    offset: offset.toString(),
+  });
+
+  const response = await fetch(
+    `${API_BASE_URL}/v1/spotify/me/playlists?${params}`,
+    {
+      credentials: 'include',
+    }
+  );
+
+  handleApiError(response);
+  return response.json();
+}
+
+/**
+ * Get tracks from a specific Spotify playlist
+ * 
+ * @param playlistId - Spotify playlist ID
+ * @param limit - Number of results to return (default: 20)
+ * @param offset - Pagination offset (default: 0)
+ * @returns Search results with tracks and pagination info
+ */
+export async function getPlaylistTracks(
+  playlistId: string,
+  limit: number = 20,
+  offset: number = 0
+): Promise<SpotifySearchResult> {
+  const params = new URLSearchParams({
+    limit: limit.toString(),
+    offset: offset.toString(),
+  });
+
+  const response = await fetch(
+    `${API_BASE_URL}/v1/spotify/playlists/${playlistId}/tracks?${params}`,
+    {
+      credentials: 'include',
+    }
+  );
+
+  handleApiError(response);
+  return response.json();
+}
