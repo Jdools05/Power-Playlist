@@ -7,7 +7,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
 import { useSongsStore, useClassesStore, useTagsStore, useAuthStore, useNotificationsStore } from '../stores';
-import type { WeightCategory, SpotifyTrack } from '@power-playlist/shared';
+import type { WeightCategory } from '@power-playlist/shared';
 import * as spotifyApi from '../services/spotifyApiClient';
 
 // Events emitted to parent
@@ -583,8 +583,6 @@ input:disabled {
   display: flex;
   gap: 1rem;
 }
-</style>
-
 
 .duration-field {
   display: flex;

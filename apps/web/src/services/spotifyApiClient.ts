@@ -10,7 +10,6 @@ import { API_BASE_URL } from '../config';
 import type {
   SpotifyTrack,
   SpotifySearchResult,
-  SpotifyPlaylist,
   SpotifyPlaylistsResult,
   SpotifyAudioFeatures,
 } from '@power-playlist/shared';
