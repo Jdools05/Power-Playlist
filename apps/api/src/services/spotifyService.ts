@@ -343,6 +343,9 @@ interface SpotifyPlaylistFull {
   id: string;
   name: string;
   description: string | null;
+  items?: {
+    total: number;
+  };
   tracks?: {
     total: number;
   };
@@ -390,7 +393,9 @@ export async function getUserPlaylists(
       id: playlist.id,
       name: playlist.name,
       description: playlist.description,
-      trackCount: playlist.tracks?.total || 0,
+      // Spotify now returns playlist item count under `items.total`.
+      // Keep `tracks.total` fallback for compatibility.
+      trackCount: playlist.items?.total ?? playlist.tracks?.total ?? 0,
       images: playlist.images || [],
       spotifyUri: playlist.uri,
       externalUrl: playlist.external_urls.spotify,
@@ -403,8 +408,11 @@ export async function getUserPlaylists(
 
 interface SpotifyPlaylistTracksResponse {
   items: Array<{
-    track: SpotifyTrackFull;
-    added_at: string;
+    // Current field from Spotify docs
+    item?: SpotifyTrackFull | null;
+    // Backward-compatible field (deprecated by Spotify)
+    track?: SpotifyTrackFull | null;
+    added_at: string | null;
   }>;
   total: number;
   limit: number;
@@ -435,13 +443,23 @@ export async function getPlaylistTracks(
     {
       limit: Math.min(limit, 50),
       offset,
+      additional_types: 'track',
     }
   );
 
   return {
     tracks: response.items
-      .filter(item => item.track) // Filter out null tracks
-      .map(item => transformTrack(item.track)),
+      .map(item => item.item ?? item.track)
+      .filter(
+        (track): track is SpotifyTrackFull =>
+          !!track &&
+          typeof track === 'object' &&
+          'id' in track &&
+          'artists' in track &&
+          'album' in track &&
+          'duration_ms' in track
+      )
+      .map(transformTrack),
     total: response.total,
     limit: response.limit,
     offset: response.offset,
