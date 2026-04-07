@@ -211,7 +211,7 @@ describe('Spotify Service', () => {
               id: 'playlist1',
               name: 'My Playlist',
               description: 'Test playlist',
-              tracks: { total: 10 },
+              items: { total: 10 },
               images: [{ url: 'http://image.url', height: 640, width: 640 }],
               uri: 'spotify:playlist:playlist1',
               external_urls: { spotify: 'http://spotify.url' },
@@ -246,7 +246,7 @@ describe('Spotify Service', () => {
         data: {
           items: [
             {
-              track: {
+              item: {
                 id: 'track1',
                 name: 'Playlist Track',
                 artists: [{ id: 'artist1', name: 'Artist' }],
