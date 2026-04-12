@@ -34,6 +34,7 @@ export const toSharedPlaylist = (
   return {
     ...playlist,
     description: playlist.description ?? undefined,
+    spotifyPlaylistId: playlist.spotifyPlaylistId ?? undefined,
     deletedAt: playlist.deletedAt ?? undefined,
     songIds: activeSongIds,
   };

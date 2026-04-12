@@ -246,12 +246,8 @@ function handleCancel() {
 
       <!-- Playlist List View -->
       <template v-else-if="route.name === 'playlists'">
-        <div class="action-bar">
-          <button class="btn btn-primary" @click="showCreatePlaylist">
-            + New Playlist
-          </button>
-        </div>
         <PlaylistList
+          @create="showCreatePlaylist"
           @edit="showEditPlaylist"
           @select="showPlaylistDetail"
         />
@@ -382,47 +378,6 @@ function handleCancel() {
   justify-content: center;
   min-height: 200px;
   color: var(--color-text-light);
-}
-
-/* Action bar */
-.action-bar {
-  display: flex;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-  flex-wrap: wrap;
-  padding: 0 1rem; /* Add padding here for alignment */
-}
-
-.btn {
-  padding: 0.75rem 1.25rem;
-  border: none;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s, transform 0.1s;
-}
-
-.btn:active {
-  transform: scale(0.98);
-}
-
-.btn-primary {
-  background: var(--color-primary);
-  color: var(--color-text-inverted);
-}
-
-.btn-primary:hover {
-  background: var(--color-primary-hover);
-}
-
-.btn-secondary {
-  background: var(--color-secondary);
-  color: var(--color-text);
-}
-
-.btn-secondary:hover {
-  background: var(--color-secondary-hover);
 }
 
 /* Footer */

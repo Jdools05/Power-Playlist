@@ -29,6 +29,7 @@ const isImporting = ref(false);
 
 // Events emitted to parent component
 const emit = defineEmits<{
+  (e: 'create'): void;
   (e: 'edit', playlist: Playlist): void;
   (e: 'select', playlist: Playlist): void;
 }>();
@@ -194,6 +195,7 @@ async function handleImportSelectedPlaylist() {
     await playlistsStore.addPlaylist({
       name: spotifyPlaylist.name,
       description: spotifyPlaylist.description ?? undefined,
+      spotifyPlaylistId: spotifyPlaylist.id,
       songIds: importedSongIds,
     });
 
@@ -214,11 +216,15 @@ async function handleImportSelectedPlaylist() {
 
 <template>
   <div class="playlist-list">
-    <div
-      v-if="authStore.isAuthenticated && spotifyStore.isConnected"
-      class="import-actions"
-    >
-      <button class="btn-import" @click="openSpotifyImportModal">
+    <div class="action-bar">
+      <button class="btn-create" @click="emit('create')">
+        ✨ New Playlist
+      </button>
+      <button
+        v-if="authStore.isAuthenticated && spotifyStore.isConnected"
+        class="btn-import"
+        @click="openSpotifyImportModal"
+      >
         🎧 Import from Spotify
       </button>
     </div>
@@ -331,10 +337,29 @@ async function handleImportSelectedPlaylist() {
   margin: 0 auto;
 }
 
-.import-actions {
+.action-bar {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  width: 100%;
+  gap: 0.75rem;
   margin-bottom: 1rem;
+}
+
+.btn-create {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--color-primary);
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: var(--color-text-inverted);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-create:hover {
+  background: var(--color-primary-hover);
 }
 
 .btn-import {
@@ -345,6 +370,7 @@ async function handleImportSelectedPlaylist() {
   color: var(--color-text-inverted);
   font-weight: 600;
   cursor: pointer;
+  margin-left: auto;
 }
 
 .btn-import:hover:not(:disabled) {
