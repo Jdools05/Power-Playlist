@@ -62,6 +62,7 @@ export interface Playlist {
   id?: number;
   name: string;
   description?: string;
+  spotifyPlaylistId?: string; // Spotify playlist ID when imported from Spotify
   songIds: number[]; // Ordered list of song IDs in this playlist
   createdAt: Date;
   updatedAt: Date;
