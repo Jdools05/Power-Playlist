@@ -6,7 +6,7 @@
 -->
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useSongsStore, useClassesStore, useTagsStore } from '../stores';
+import { useSongsStore, useClassesStore, useTagsStore, useAuthStore, useSpotifyStore } from '../stores';
 import type { Song, WeightCategory, Tag } from 'shared';
 import SongFilter from './SongFilter.vue';
 
@@ -19,6 +19,8 @@ const emit = defineEmits<{
 const songsStore = useSongsStore();
 const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
+const authStore = useAuthStore();
+const spotifyStore = useSpotifyStore();
 
 const filteredSongs = ref<Song[]>([]);
 
@@ -27,6 +29,10 @@ const sortedSongs = computed(() => {
     a.name.localeCompare(b.name)
   );
 });
+
+const showSpotifyIndicators = computed(
+  () => authStore.isAuthenticated && spotifyStore.isConnected
+);
 
 function getWeightClass(category: WeightCategory | undefined) {
   if (!category) return '';
@@ -119,7 +125,16 @@ function capitalize(str: string | undefined) {
         </div>
         
         <div class="song-info">
-          <h3 class="song-name">{{ song.name }}</h3>
+          <div class="song-title-row">
+            <h3 class="song-name">{{ song.name }}</h3>
+            <span
+              v-if="song.spotifyId && showSpotifyIndicators"
+              class="spotify-link"
+              :title="`Spotify ID: ${song.spotifyId}`"
+            >
+              🎧 Spotify linked
+            </span>
+          </div>
           <div class="song-meta">
             <span class="duration">
               ⏱️ {{ songsStore.formatDuration(song.durationSeconds) }}
@@ -272,6 +287,18 @@ function capitalize(str: string | undefined) {
   color: var(--color-heading);
 }
 
+.song-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.song-title-row .song-name {
+  margin: 0;
+}
+
 .song-meta {
   display: flex;
   flex-wrap: wrap;
@@ -284,6 +311,16 @@ function capitalize(str: string | undefined) {
   display: flex;
   align-items: center;
   gap: 0.25rem;
+}
+
+.spotify-link {
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid #1db954;
+  background: rgba(29, 185, 84, 0.14);
+  color: #1db954;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .tag-pill {
