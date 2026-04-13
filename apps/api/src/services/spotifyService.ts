@@ -195,6 +195,74 @@ async function makeSpotifyRequest<T>(
   }
 }
 
+async function makeSpotifyWriteRequest<T>(
+  userId: string,
+  endpoint: string,
+  method: 'PUT' | 'POST',
+  data: Record<string, unknown>,
+  attempt: number = 0
+): Promise<T> {
+  const accessToken = await getValidSpotifyToken(userId);
+
+  try {
+    const response = await axios.request<T>({
+      method,
+      url: `${SPOTIFY_API_BASE}${endpoint}`,
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+      },
+      data,
+    });
+
+    return response.data;
+  } catch (error) {
+    const axiosError = error as AxiosError;
+    const status = axiosError.response?.status;
+
+    console.error('Spotify API Write Error:', {
+      endpoint,
+      method,
+      status,
+      attempt,
+      data: axiosError.response?.data,
+    });
+
+    if (status === 429 && attempt < MAX_RETRIES) {
+      const retryAfter = axiosError.response?.headers?.['retry-after'];
+      const delayMs = retryAfter
+        ? parseInt(retryAfter) * 1000
+        : INITIAL_RETRY_DELAY_MS * Math.pow(2, attempt);
+
+      console.log(`Write rate limited. Retrying after ${delayMs}ms (attempt ${attempt + 1}/${MAX_RETRIES})`);
+      await sleep(delayMs);
+      return makeSpotifyWriteRequest<T>(userId, endpoint, method, data, attempt + 1);
+    }
+
+    if (status && status >= 500 && status < 600 && attempt < MAX_RETRIES) {
+      const delayMs = INITIAL_RETRY_DELAY_MS * Math.pow(2, attempt);
+      console.log(`Write server error ${status}. Retrying after ${delayMs}ms (attempt ${attempt + 1}/${MAX_RETRIES})`);
+      await sleep(delayMs);
+      return makeSpotifyWriteRequest<T>(userId, endpoint, method, data, attempt + 1);
+    }
+
+    if (status === 401) {
+      throw new Error('Spotify authentication failed. Please reconnect your account.');
+    } else if (status === 403) {
+      throw new Error('Access to modify this Spotify playlist is forbidden.');
+    } else if (status === 404) {
+      throw new Error('Spotify playlist not found.');
+    } else if (status === 429) {
+      throw new Error('Spotify rate limit exceeded. Please try again later.');
+    } else if (status && status >= 500 && status < 600) {
+      throw new Error('Spotify service is temporarily unavailable. Please try again later.');
+    } else if (status && status >= 400 && status < 500) {
+      throw new Error(`Spotify API error: ${axiosError.response?.data || 'Invalid request'}`);
+    }
+
+    throw new Error('Spotify API request failed. Please try again.');
+  }
+}
+
 /**
  * Searches for tracks on Spotify matching the given query.
  * 
@@ -419,6 +487,14 @@ interface SpotifyPlaylistTracksResponse {
   offset: number;
 }
 
+interface SpotifyPlaylistWriteResponse {
+  snapshot_id: string;
+}
+
+interface SpotifyCreatedPlaylistResponse {
+  id: string;
+}
+
 /**
  * Gets tracks from a specific Spotify playlist.
  * 
@@ -464,4 +540,80 @@ export async function getPlaylistTracks(
     limit: response.limit,
     offset: response.offset,
   };
+}
+
+/**
+ * Replaces a Spotify playlist's items so it exactly matches the provided song order.
+ * Only linked Spotify tracks should be provided.
+ *
+ * @param userId - Power Playlist user ID
+ * @param playlistId - Spotify playlist ID
+ * @param spotifyTrackIdsInOrder - Ordered Spotify track IDs
+ */
+export async function replacePlaylistItems(
+  userId: string,
+  playlistId: string,
+  spotifyTrackIdsInOrder: string[]
+): Promise<{ snapshotId: string }> {
+  const uris = spotifyTrackIdsInOrder.map(id =>
+    id.startsWith('spotify:track:') ? id : `spotify:track:${id}`
+  );
+
+  const chunks: string[][] = [];
+  for (let i = 0; i < uris.length; i += 100) {
+    chunks.push(uris.slice(i, i + 100));
+  }
+
+  const firstChunk = chunks[0] ?? [];
+  const replaceResponse = await makeSpotifyWriteRequest<SpotifyPlaylistWriteResponse>(
+    userId,
+    `/playlists/${playlistId}/items`,
+    'PUT',
+    { uris: firstChunk }
+  );
+
+  let snapshotId = replaceResponse.snapshot_id;
+
+  for (let i = 1; i < chunks.length; i++) {
+    const chunk = chunks[i];
+    if (!chunk) continue;
+
+    const appendResponse = await makeSpotifyWriteRequest<SpotifyPlaylistWriteResponse>(
+      userId,
+      `/playlists/${playlistId}/items`,
+      'POST',
+      { uris: chunk }
+    );
+
+    snapshotId = appendResponse.snapshot_id;
+  }
+
+  return { snapshotId };
+}
+
+/**
+ * Creates a Spotify playlist for the current user.
+ *
+ * @param userId - Power Playlist user ID
+ * @param name - Spotify playlist name
+ * @param description - Optional playlist description
+ */
+export async function createPlaylist(
+  userId: string,
+  name: string,
+  description?: string
+): Promise<{ playlistId: string }> {
+  const createdPlaylist = await makeSpotifyWriteRequest<SpotifyCreatedPlaylistResponse>(
+    userId,
+    '/me/playlists',
+    'POST',
+    {
+      name,
+      description: description ?? '',
+      public: false,
+      collaborative: false,
+    }
+  );
+
+  return { playlistId: createdPlaylist.id };
 }

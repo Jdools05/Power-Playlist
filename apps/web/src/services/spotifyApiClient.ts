@@ -241,3 +241,58 @@ export async function getPlaylistTracks(
   await handleApiError(response);
   return response.json();
 }
+
+/**
+ * Replace an existing Spotify playlist's items to match the provided order.
+ *
+ * Note: This overwrites Spotify playlist items and keeps only linked tracks.
+ *
+ * @param playlistId - Spotify playlist ID
+ * @param trackIds - Ordered Spotify track IDs
+ */
+export async function updatePlaylistItems(
+  playlistId: string,
+  trackIds: string[]
+): Promise<void> {
+  const response = await fetch(
+    `${API_BASE_URL}/spotify/playlists/${playlistId}/items`,
+    {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({ trackIds }),
+    }
+  );
+
+  await handleApiError(response);
+}
+
+/**
+ * Create a new Spotify playlist and optionally seed it with ordered linked tracks.
+ *
+ * @param name - Playlist name
+ * @param description - Optional playlist description
+ * @param trackIds - Ordered Spotify track IDs to keep
+ */
+export async function createPlaylist(
+  name: string,
+  description: string | undefined,
+  trackIds: string[]
+): Promise<{ playlistId: string }> {
+  const response = await fetch(
+    `${API_BASE_URL}/spotify/playlists`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({ name, description, trackIds }),
+    }
+  );
+
+  await handleApiError(response);
+  return response.json();
+}

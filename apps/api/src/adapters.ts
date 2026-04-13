@@ -26,10 +26,15 @@ export const toSharedPlaylist = (
   playlist: PrismaPlaylist & { songs?: PrismaSong[] }
 ): Playlist => {
   const activeSongIds = playlist.songs
-    ? playlist.songs.filter((s: PrismaSong) => !s.deletedAt).map((s: PrismaSong) => s.id)
-    : playlist.songIds.filter((id: number) => 
-        !playlist.songs || playlist.songs.every((s: PrismaSong) => s.id !== id || !s.deletedAt)
-      );
+    ? (() => {
+        const activeIds = new Set(
+          playlist.songs
+            .filter((song: PrismaSong) => !song.deletedAt)
+            .map((song: PrismaSong) => song.id)
+        );
+        return playlist.songIds.filter((id: number) => activeIds.has(id));
+      })()
+    : playlist.songIds;
   
   return {
     ...playlist,

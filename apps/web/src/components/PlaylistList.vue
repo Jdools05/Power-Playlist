@@ -41,6 +41,18 @@ const sortedPlaylists = computed(() => {
   );
 });
 
+const showSpotifyIndicators = computed(
+  () => authStore.isAuthenticated && spotifyStore.isConnected
+);
+const importedSpotifyPlaylistIds = computed(
+  () =>
+    new Set(
+      playlistsStore.playlists
+        .map((playlist) => playlist.spotifyPlaylistId)
+        .filter((spotifyPlaylistId): spotifyPlaylistId is string => !!spotifyPlaylistId)
+    )
+);
+
 /**
  * Handle playlist deletion with confirmation.
  */
@@ -84,6 +96,7 @@ async function loadImportableSpotifyPlaylists() {
 
   try {
     const result = await spotifyApi.getUserPlaylists(50, 0);
+    const linkedSpotifyIds = importedSpotifyPlaylistIds.value;
     const copyableChecks = await Promise.all(
       result.playlists.map(async (playlist) => {
         try {
@@ -94,7 +107,9 @@ async function loadImportableSpotifyPlaylists() {
         }
       })
     );
-    spotifyPlaylists.value = copyableChecks.filter((p): p is SpotifyPlaylist => p !== null);
+    spotifyPlaylists.value = copyableChecks.filter(
+      (p): p is SpotifyPlaylist => p !== null && !linkedSpotifyIds.has(p.id)
+    );
   } catch (error: any) {
     if (error instanceof SpotifyAuthError) {
       spotifyPlaylistsError.value = error.message;
@@ -253,7 +268,16 @@ async function handleImportSelectedPlaylist() {
         @click="emit('select', playlist)"
       >
         <div class="playlist-info">
-          <h3>{{ playlist.name }}</h3>
+          <div class="playlist-title-row">
+            <h3>{{ playlist.name }}</h3>
+            <span
+              v-if="playlist.spotifyPlaylistId && showSpotifyIndicators"
+              class="spotify-linked-badge"
+              :title="`Spotify ID: ${playlist.spotifyPlaylistId}`"
+            >
+              🎧 Spotify linked
+            </span>
+          </div>
           <p v-if="playlist.description" class="description">
             {{ playlist.description }}
           </p>
@@ -427,10 +451,31 @@ h2 {
   flex: 1;
 }
 
+.playlist-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.25rem;
+}
+
 .playlist-info h3 {
-  margin: 0 0 0.25rem;
+  margin: 0;
   font-size: 1.1rem;
   color: var(--color-heading);
+}
+
+.spotify-linked-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid #1db954;
+  background: rgba(29, 185, 84, 0.14);
+  color: #1db954;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .description {
