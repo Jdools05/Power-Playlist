@@ -69,6 +69,7 @@ model Song {
   name            String
   durationSeconds Int
   spotifyId       String?
+  albumArtUrl     String?
   usesWeights     Boolean?
   weightCategory  WeightCategory?
   createdAt       DateTime        @default(now())
@@ -87,6 +88,7 @@ model Playlist {
   id          Int       @id @default(autoincrement())
   name        String
   description String?
+  spotifyPlaylistId String?
   songIds     Int[]     @default([])
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt

@@ -7,9 +7,11 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
 import draggable from 'vuedraggable';
-import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore } from '../stores';
-import type { Playlist, Song, Tag } from '@power-playlist/shared';
+import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore, useNotificationsStore, useAuthStore, useSpotifyStore } from '../stores';
+import type { Playlist, Song, Tag, SpotifyTrack } from '@power-playlist/shared';
 import SongFilter from './SongFilter.vue';
+import Modal from './Modal.vue';
+import * as spotifyApi from '../services/spotifyApiClient';
 
 // Props
 const props = defineProps<{
@@ -26,8 +28,15 @@ const playlistsStore = usePlaylistsStore();
 const songsStore = useSongsStore();
 const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
+const notificationsStore = useNotificationsStore();
+const authStore = useAuthStore();
+const spotifyStore = useSpotifyStore();
 
 const selectedSongs = ref<number[]>([]);
+const showSpotifyUpdateModal = ref(false);
+const isUpdatingSpotifyPlaylist = ref(false);
+const showSpotifyOverwriteModal = ref(false);
+const isSyncingFromSpotify = ref(false);
 
 // Screen width tracking
 const isWideScreen = ref(false);
@@ -54,6 +63,34 @@ onUnmounted(() => {
 const playlistSongs = computed(() => {
   return playlistsStore.getPlaylistSongs(props.playlist.id!);
 });
+
+const linkedSpotifyTrackIds = computed(() =>
+  playlistSongs.value
+    .map(song => song.spotifyId)
+    .filter((spotifyId): spotifyId is string => !!spotifyId)
+);
+
+const linkedSongsCount = computed(() => linkedSpotifyTrackIds.value.length);
+const unlinkedSongsCount = computed(() => playlistSongs.value.length - linkedSongsCount.value);
+const showSpotifyIndicators = computed(
+  () => authStore.isAuthenticated && spotifyStore.isConnected
+);
+const hasSpotifyPlaylistLink = computed(() => !!props.playlist.spotifyPlaylistId);
+const canManageSpotifyPlaylist = computed(() => showSpotifyIndicators.value);
+const canPullFromSpotify = computed(
+  () => canManageSpotifyPlaylist.value && hasSpotifyPlaylistLink.value
+);
+const spotifySyncActionLabel = computed(() =>
+  hasSpotifyPlaylistLink.value ? '🔄 Update Spotify Playlist' : '🎧 Create Spotify Playlist'
+);
+const spotifySyncModalTitle = computed(() =>
+  hasSpotifyPlaylistLink.value ? 'Update Spotify Playlist?' : 'Create Spotify Playlist?'
+);
+const spotifySyncModalDescription = computed(() =>
+  hasSpotifyPlaylistLink.value
+    ? 'This will modify your Spotify playlist to match this playlist\'s current order. Only songs linked to Spotify will be kept in Spotify after this update.'
+    : 'This will create a new Spotify playlist from this playlist\'s current order. Only songs linked to Spotify will be added to Spotify.'
+);
 
 const playlistStats = computed(() => {
   const songs = playlistSongs.value;
@@ -266,6 +303,164 @@ async function removeSelectedFromPlaylist() {
   }
 }
 
+function openSpotifyUpdateModal() {
+  showSpotifyUpdateModal.value = true;
+}
+
+function closeSpotifyUpdateModal() {
+  showSpotifyUpdateModal.value = false;
+}
+
+function openSpotifyOverwriteModal() {
+  if (!canPullFromSpotify.value) return;
+  showSpotifyOverwriteModal.value = true;
+}
+
+function closeSpotifyOverwriteModal() {
+  showSpotifyOverwriteModal.value = false;
+}
+
+async function fetchAllPlaylistTracks(playlistId: string): Promise<SpotifyTrack[]> {
+  const tracks: SpotifyTrack[] = [];
+  const limit = 50;
+  let offset = 0;
+
+  while (true) {
+    const result = await spotifyApi.getPlaylistTracks(playlistId, limit, offset);
+    tracks.push(...result.tracks);
+
+    offset += result.limit;
+    if (offset >= result.total || result.tracks.length === 0) {
+      break;
+    }
+  }
+
+  return tracks;
+}
+
+async function handleUpdateSpotifyPlaylist() {
+  if (!canManageSpotifyPlaylist.value || !props.playlist.id) return;
+
+  isUpdatingSpotifyPlaylist.value = true;
+  try {
+    if (props.playlist.spotifyPlaylistId) {
+      await spotifyApi.updatePlaylistItems(
+        props.playlist.spotifyPlaylistId,
+        linkedSpotifyTrackIds.value
+      );
+
+      notificationsStore.showNotification(
+        `Spotify playlist updated with ${linkedSongsCount.value} linked songs`,
+        'success'
+      );
+    } else {
+      const createResult = await spotifyApi.createPlaylist(
+        props.playlist.name,
+        props.playlist.description,
+        linkedSpotifyTrackIds.value
+      );
+
+      await playlistsStore.updatePlaylist(props.playlist.id, {
+        spotifyPlaylistId: createResult.playlistId,
+      });
+
+      notificationsStore.showNotification(
+        `Spotify playlist created with ${linkedSongsCount.value} linked songs`,
+        'success'
+      );
+    }
+
+    closeSpotifyUpdateModal();
+  } catch (error: any) {
+    console.error('Failed to sync Spotify playlist:', error);
+    notificationsStore.showNotification(
+      error?.message || 'Failed to sync Spotify playlist',
+      'error'
+    );
+  } finally {
+    isUpdatingSpotifyPlaylist.value = false;
+  }
+}
+
+async function handleOverwriteLocalWithSpotify() {
+  if (!canPullFromSpotify.value || !props.playlist.id || !props.playlist.spotifyPlaylistId) return;
+
+  isSyncingFromSpotify.value = true;
+  try {
+    const spotifyTracks = await fetchAllPlaylistTracks(props.playlist.spotifyPlaylistId);
+
+    const existingSongsBySpotifyId = new Map(
+      songsStore.songs
+        .filter(song => song.spotifyId)
+        .map(song => [song.spotifyId as string, song])
+    );
+
+    let createdSongs = 0;
+    for (const track of spotifyTracks) {
+      const existingSong = existingSongsBySpotifyId.get(track.id);
+      if (existingSong?.id) {
+        continue;
+      }
+
+      const newSongId = await songsStore.addSong({
+        name: track.name,
+        durationSeconds: track.durationSeconds,
+        spotifyId: track.id,
+        albumArtUrl: track.images[0]?.url,
+        classIds: [],
+        tagIds: [],
+        usesWeights: false,
+      });
+
+      const resolvedSong = newSongId
+        ? songsStore.getSongById(newSongId)
+        : songsStore.songs.find(song => song.spotifyId === track.id);
+
+      if (resolvedSong?.id) {
+        existingSongsBySpotifyId.set(track.id, resolvedSong);
+        createdSongs += 1;
+      }
+    }
+
+    if (authStore.isAuthenticated && createdSongs > 0) {
+      await songsStore.syncToServer();
+    }
+
+    const currentSongsBySpotifyId = new Map(
+      songsStore.songs
+        .filter(song => song.spotifyId && song.id)
+        .map(song => [song.spotifyId as string, song.id as number])
+    );
+
+    const spotifySongIdsInOrder = spotifyTracks
+      .map(track => currentSongsBySpotifyId.get(track.id))
+      .filter((id): id is number => typeof id === 'number');
+
+    if (spotifySongIdsInOrder.length !== spotifyTracks.length) {
+      throw new Error('Could not map all Spotify songs into local songs. Local playlist was not changed.');
+    }
+
+    await playlistsStore.updatePlaylist(props.playlist.id, {
+      songIds: spotifySongIdsInOrder,
+    });
+
+    selectedSongs.value = [];
+    notificationsStore.showNotification(
+      `Local playlist overwritten from Spotify with ${spotifySongIdsInOrder.length} songs`,
+      'success'
+    );
+    closeSpotifyOverwriteModal();
+  } catch (error: any) {
+    console.error('Failed to overwrite local playlist from Spotify:', error);
+    notificationsStore.showNotification(
+      error?.message || 'Failed to overwrite local playlist from Spotify',
+      'error'
+    );
+  } finally {
+    isSyncingFromSpotify.value = false;
+  }
+}
+
 defineExpose({
   selectedSongs,
   draggableSongs,
@@ -292,6 +487,9 @@ defineExpose({
               <span>•</span>
               <span>{{ totalDuration }}</span>
             </div>
+            <p v-if="playlist.spotifyPlaylistId && showSpotifyIndicators" class="spotify-playlist-id">
+              🎧 Spotify playlist ID: <code>{{ playlist.spotifyPlaylistId }}</code>
+            </p>
           </div>
           <div v-if="isWideScreen" class="stat-item majority-class-item">
             <h5>Majority Class</h5>
@@ -386,6 +584,22 @@ defineExpose({
 
     <!-- Songs in Playlist -->
     <section class="section">
+      <div v-if="canManageSpotifyPlaylist" class="spotify-sync-action-row">
+        <button
+          class="btn btn-spotify-sync"
+          @click="openSpotifyUpdateModal"
+        >
+          {{ spotifySyncActionLabel }}
+        </button>
+        <button
+          v-if="canPullFromSpotify"
+          class="btn btn-spotify-pull"
+          @click="openSpotifyOverwriteModal"
+        >
+          ⬇️ Sync from Spotify (Overwrite Local)
+        </button>
+      </div>
+
       <h3>Songs in Playlist</h3>
 
       <!-- Actions bar -->
@@ -440,6 +654,12 @@ defineExpose({
           >
             <div class="handle" @click.stop>⠿</div>
             <span class="song-number">{{ index + 1 }}</span>
+            <div v-if="song.albumArtUrl" class="song-album-art">
+              <img :src="song.albumArtUrl" :alt="song.name" />
+            </div>
+            <div v-else class="song-album-art-placeholder">
+              🎵
+            </div>
             <div class="song-info">
               <span class="song-name">{{ song.name }}</span>
               <div class="song-meta">
@@ -455,6 +675,13 @@ defineExpose({
                 </span>
                 <span class="classes">
                   📚 {{ getClassNames(song) }}
+                </span>
+                <span
+                  v-if="song.spotifyId && showSpotifyIndicators"
+                  class="spotify-link"
+                  :title="`Spotify ID: ${song.spotifyId}`"
+                >
+                  🎧 Spotify linked
                 </span>
                 <span class="tags">
                   🏷️
@@ -529,6 +756,12 @@ defineExpose({
             }
           }"
         >
+          <div v-if="song.albumArtUrl" class="song-album-art">
+            <img :src="song.albumArtUrl" :alt="song.name" />
+          </div>
+          <div v-else class="song-album-art-placeholder">
+            🎵
+          </div>
           <div class="song-info">
             <span class="song-name">{{ song.name }}</span>
             <div class="song-meta">
@@ -544,6 +777,13 @@ defineExpose({
               </span>
               <span class="classes">
                 📚 {{ getClassNames(song) }}
+              </span>
+              <span
+                v-if="song.spotifyId && showSpotifyIndicators"
+                class="spotify-link"
+                :title="`Spotify ID: ${song.spotifyId}`"
+              >
+                🎧 Spotify linked
               </span>
               <span class="tags">
                 🏷️
@@ -562,6 +802,88 @@ defineExpose({
         </div>
       </div>
     </section>
+
+    <Modal :show="showSpotifyUpdateModal" @close="closeSpotifyUpdateModal">
+      <div class="spotify-update-modal">
+        <h3>{{ spotifySyncModalTitle }}</h3>
+        <p>{{ spotifySyncModalDescription }}</p>
+
+        <div class="spotify-update-counts">
+          <div class="spotify-update-count-row">
+            <span>🎧 Linked songs</span>
+            <strong class="count-linked">{{ linkedSongsCount }}</strong>
+          </div>
+          <div class="spotify-update-count-row">
+            <span>⚠️ Not linked</span>
+            <strong class="count-unlinked">{{ unlinkedSongsCount }}</strong>
+          </div>
+        </div>
+
+        <div class="spotify-update-actions">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            @click="closeSpotifyUpdateModal"
+            :disabled="isUpdatingSpotifyPlaylist"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn btn-spotify-sync"
+            @click="handleUpdateSpotifyPlaylist"
+            :disabled="isUpdatingSpotifyPlaylist"
+          >
+            {{ isUpdatingSpotifyPlaylist ? 'Syncing...' : 'Continue' }}
+          </button>
+        </div>
+      </div>
+    </Modal>
+
+    <Modal :show="showSpotifyOverwriteModal" @close="closeSpotifyOverwriteModal">
+      <div class="spotify-overwrite-modal">
+        <h3>Overwrite local playlist from Spotify?</h3>
+        <p>
+          This will <strong>replace the songs and order in this local playlist</strong> with the linked Spotify playlist.
+        </p>
+        <p class="overwrite-warning">
+          ⚠️ Any local songs currently in this playlist but not in Spotify will be removed from this playlist.
+        </p>
+        <p>
+          Your song library is not deleted; only this playlist's contents are overwritten.
+        </p>
+
+        <div class="spotify-update-counts">
+          <div class="spotify-update-count-row">
+            <span>Local songs now</span>
+            <strong>{{ playlistSongs.length }}</strong>
+          </div>
+          <div class="spotify-update-count-row">
+            <span>Spotify source</span>
+            <strong><code>{{ playlist.spotifyPlaylistId }}</code></strong>
+          </div>
+        </div>
+
+        <div class="spotify-update-actions">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            @click="closeSpotifyOverwriteModal"
+            :disabled="isSyncingFromSpotify"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn btn-spotify-pull"
+            @click="handleOverwriteLocalWithSpotify"
+            :disabled="isSyncingFromSpotify"
+          >
+            {{ isSyncingFromSpotify ? 'Syncing...' : 'Overwrite Local Playlist' }}
+          </button>
+        </div>
+      </div>
+    </Modal>
   </div>
 </template>
 
@@ -632,6 +954,21 @@ defineExpose({
   color: var(--color-text-light);
   font-size: 1rem;
   font-weight: bold;
+}
+
+.spotify-playlist-id {
+  margin: 0.4rem 0 0;
+  padding-bottom: 0.5rem;
+  color: #1db954;
+  font-size: 0.85rem;
+}
+
+.spotify-playlist-id code {
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  border: 1px solid #1db954;
+  background: rgba(29, 185, 84, 0.14);
+  color: #1db954;
 }
 
 /* Stats */
@@ -822,6 +1159,32 @@ defineExpose({
   color: var(--color-text-inverted);
 }
 
+.song-album-art {
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.song-album-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.song-album-art-placeholder {
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  background-color: var(--color-background-mute);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+}
+
 .handle {
   cursor: grab;
   font-size: 1.2rem;
@@ -865,6 +1228,23 @@ defineExpose({
   align-items: center;
   gap: 0.25rem;
   flex-wrap: wrap;
+}
+
+.spotify-link {
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid #1db954;
+  background: rgba(29, 185, 84, 0.14);
+  color: #1db954;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.song-item.selected .spotify-link,
+html.dark .song-list.available .song-item.selected .spotify-link {
+  border-color: currentColor;
+  background: transparent;
+  color: inherit;
 }
 
 .song-meta .tags {
@@ -965,6 +1345,24 @@ defineExpose({
   background-color: var(--color-border-hover);
 }
 
+.btn-spotify-sync {
+  background-color: #1db954;
+  color: #ffffff;
+}
+
+.btn-spotify-sync:hover:not(:disabled) {
+  background-color: #18a44a;
+}
+
+.btn-spotify-pull {
+  background-color: var(--color-warning);
+  color: #ffffff;
+}
+
+.btn-spotify-pull:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
 .btn-small {
   padding: 0.4rem 0.8rem;
   font-size: 0.85rem;
@@ -1052,5 +1450,69 @@ html.dark .song-list.available .song-item.selected .song-meta span {
 .song-list.available .song-info {
   flex: 1;
   min-width: 0;
+}
+
+.spotify-sync-action-row {
+  display: flex;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0 0 1rem;
+}
+
+.spotify-update-modal h3 {
+  margin: 0 0 0.75rem;
+  color: var(--color-heading);
+}
+
+.spotify-update-modal p {
+  margin: 0 0 1rem;
+  color: var(--color-text-light);
+}
+
+.spotify-update-counts {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0.75rem;
+  margin-bottom: 1rem;
+  background: var(--color-background-soft);
+}
+
+.spotify-update-count-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.spotify-update-count-row + .spotify-update-count-row {
+  margin-top: 0.5rem;
+}
+
+.count-linked {
+  color: #1db954;
+}
+
+.count-unlinked {
+  color: var(--color-warning);
+}
+
+.spotify-update-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.spotify-overwrite-modal h3 {
+  margin: 0 0 0.75rem;
+  color: var(--color-heading);
+}
+
+.spotify-overwrite-modal p {
+  margin: 0 0 1rem;
+  color: var(--color-text-light);
+}
+
+.overwrite-warning {
+  color: var(--color-warning);
 }
 </style>

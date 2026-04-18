@@ -145,9 +145,88 @@ export function registerSpotifyRoutes(
       return results;
     } catch (error: any) {
       console.error('Error getting playlist tracks:', error);
+      
+      // Handle specific Spotify errors
+      if (error.message?.includes('forbidden') || error.message?.includes('403')) {
+        return reply.code(403).send({ 
+          error: 'This playlist is not accessible. It may be private or you may not have permission to view it.' 
+        });
+      }
+      
       return reply.code(500).send({ error: error.message || 'Failed to get playlist tracks' });
     }
   });
+
+  // Create Spotify playlist (optionally with ordered linked tracks)
+  fastify.post<{ Body: { name?: string; description?: string; trackIds?: string[] } }>(
+    '/spotify/playlists',
+    { preHandler: ensureAuthenticated },
+    async (request, reply) => {
+      try {
+        const { name, description, trackIds } = request.body || {};
+
+        if (typeof name !== 'string' || !name.trim()) {
+          return reply.code(400).send({ error: 'Body must include a non-empty playlist name' });
+        }
+
+        if (trackIds !== undefined && (!Array.isArray(trackIds) || trackIds.some((trackId) => typeof trackId !== 'string'))) {
+          return reply.code(400).send({ error: 'trackIds must be a string array when provided' });
+        }
+
+        const userId = request.session.user!.id;
+        const createResult = await spotifyService.createPlaylist(userId, name.trim(), description);
+
+        const orderedTrackIds = trackIds ?? [];
+        if (orderedTrackIds.length > 0) {
+          await spotifyService.replacePlaylistItems(userId, createResult.playlistId, orderedTrackIds);
+        }
+
+        return {
+          success: true,
+          playlistId: createResult.playlistId,
+          updatedTrackCount: orderedTrackIds.length,
+        };
+      } catch (error: any) {
+        console.error('Error creating Spotify playlist:', error);
+        return reply.code(500).send({ error: error.message || 'Failed to create Spotify playlist' });
+      }
+    }
+  );
+
+  // Replace playlist items to match app ordering
+  fastify.put<{ Params: { id: string }; Body: { trackIds?: string[] } }>(
+    '/spotify/playlists/:id/items',
+    { preHandler: ensureAuthenticated },
+    async (request, reply) => {
+      try {
+        const { id } = request.params;
+        const { trackIds } = request.body || {};
+
+        if (!Array.isArray(trackIds) || trackIds.some((trackId) => typeof trackId !== 'string')) {
+          return reply.code(400).send({ error: 'Body must include trackIds as a string array' });
+        }
+
+        const userId = request.session.user!.id;
+        const result = await spotifyService.replacePlaylistItems(userId, id, trackIds);
+
+        return {
+          success: true,
+          snapshotId: result.snapshotId,
+          updatedTrackCount: trackIds.length,
+        };
+      } catch (error: any) {
+        console.error('Error updating Spotify playlist items:', error);
+
+        if (error.message?.includes('forbidden') || error.message?.includes('403')) {
+          return reply.code(403).send({
+            error: 'This playlist cannot be modified. Make sure it is yours or you have edit access.',
+          });
+        }
+
+        return reply.code(500).send({ error: error.message || 'Failed to update Spotify playlist' });
+      }
+    }
+  );
 
   done();
 }

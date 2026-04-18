@@ -4,11 +4,15 @@ import { createPinia, setActivePinia } from 'pinia';
 import SongLibrary from '../SongLibrary.vue';
 import type { Song } from 'shared';
 
+let mockIsAuthenticated = true;
+let mockSpotifyConnected = true;
+
 const mockSongs: Song[] = [
   {
     id: 1,
     name: 'Song with heavy weights',
     durationSeconds: 180,
+    spotifyId: 'spotify_track_1',
     classIds: [],
     tagIds: [],
     usesWeights: true,
@@ -54,12 +58,20 @@ vi.mock('../../stores', async (importOriginal) => {
     useTagsStore: vi.fn(() => ({
       tags: [],
     })),
+    useAuthStore: vi.fn(() => ({
+      isAuthenticated: mockIsAuthenticated,
+    })),
+    useSpotifyStore: vi.fn(() => ({
+      isConnected: mockSpotifyConnected,
+    })),
   };
 });
 
 describe('SongLibrary.vue', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    mockIsAuthenticated = true;
+    mockSpotifyConnected = true;
   });
 
   it('displays weight information for songs that use them', async () => {
@@ -95,5 +107,54 @@ describe('SongLibrary.vue', () => {
     expect(lightWeightSpan.exists()).toBe(true);
     expect(lightWeightSpan.text()).toContain('Light');
     expect(lightWeightSpan.classes()).toContain('weight-light');
+  });
+
+  it('shows Spotify linked badge for songs with spotifyId', async () => {
+    const wrapper = mount(SongLibrary, {
+      global: {
+        stubs: {
+          SongFilter: {
+            template: '<div />',
+            props: ['songs'],
+            emits: ['update:filtered-songs'],
+            mounted() {
+              this.$emit('update:filtered-songs', this.songs);
+            },
+          },
+        },
+      },
+    });
+
+    await wrapper.vm.$nextTick();
+
+    const linkedSongCard = wrapper.findAll('.song-card').find(w => w.text().includes('Song with heavy weights'));
+    const unlinkedSongCard = wrapper.findAll('.song-card').find(w => w.text().includes('Song without weights'));
+
+    expect(linkedSongCard?.find('.spotify-link').exists()).toBe(true);
+    expect(linkedSongCard?.text()).toContain('Spotify linked');
+    expect(unlinkedSongCard?.find('.spotify-link').exists()).toBe(false);
+  });
+
+  it('hides Spotify linked badges when Spotify is disconnected', async () => {
+    mockSpotifyConnected = false;
+
+    const wrapper = mount(SongLibrary, {
+      global: {
+        stubs: {
+          SongFilter: {
+            template: '<div />',
+            props: ['songs'],
+            emits: ['update:filtered-songs'],
+            mounted() {
+              this.$emit('update:filtered-songs', this.songs);
+            },
+          },
+        },
+      },
+    });
+
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('.spotify-link').exists()).toBe(false);
   });
 });
