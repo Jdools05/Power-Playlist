@@ -121,6 +121,29 @@ describe('PlaylistDetail.vue', () => {
     expect(wrapper.find('.count-unlinked').text()).toBe('2');
   });
 
+  it('shows Spotify overwrite-local action when playlist is linked', () => {
+    const wrapper = mount(PlaylistDetail, {
+      props: { playlist: mockPlaylist },
+      global: { plugins: [pinia] },
+    });
+
+    expect(wrapper.find('.btn-spotify-pull').exists()).toBe(true);
+    expect(wrapper.find('.btn-spotify-pull').text()).toContain('Overwrite Local');
+  });
+
+  it('shows overwrite warning modal before syncing from Spotify', async () => {
+    const wrapper = mount(PlaylistDetail, {
+      props: { playlist: mockPlaylist },
+      global: { plugins: [pinia] },
+    });
+
+    await wrapper.find('.btn-spotify-pull').trigger('click');
+
+    expect(wrapper.find('.spotify-overwrite-modal').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Overwrite local playlist from Spotify?');
+    expect(wrapper.text()).toContain('replace the songs and order in this local playlist');
+  });
+
   it('shows Spotify create warning modal when playlist is not linked yet', async () => {
     const unlinkedPlaylist: Playlist = {
       ...mockPlaylist,
@@ -133,6 +156,7 @@ describe('PlaylistDetail.vue', () => {
     });
 
     expect(wrapper.find('.btn-spotify-sync').text()).toContain('Create Spotify Playlist');
+    expect(wrapper.find('.btn-spotify-pull').exists()).toBe(false);
 
     await wrapper.find('.btn-spotify-sync').trigger('click');
 

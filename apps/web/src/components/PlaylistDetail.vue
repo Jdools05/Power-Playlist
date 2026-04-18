@@ -8,7 +8,7 @@
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
 import draggable from 'vuedraggable';
 import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore, useNotificationsStore, useAuthStore, useSpotifyStore } from '../stores';
-import type { Playlist, Song, Tag } from '@power-playlist/shared';
+import type { Playlist, Song, Tag, SpotifyTrack } from '@power-playlist/shared';
 import SongFilter from './SongFilter.vue';
 import Modal from './Modal.vue';
 import * as spotifyApi from '../services/spotifyApiClient';
@@ -35,6 +35,8 @@ const spotifyStore = useSpotifyStore();
 const selectedSongs = ref<number[]>([]);
 const showSpotifyUpdateModal = ref(false);
 const isUpdatingSpotifyPlaylist = ref(false);
+const showSpotifyOverwriteModal = ref(false);
+const isSyncingFromSpotify = ref(false);
 
 // Screen width tracking
 const isWideScreen = ref(false);
@@ -75,6 +77,9 @@ const showSpotifyIndicators = computed(
 );
 const hasSpotifyPlaylistLink = computed(() => !!props.playlist.spotifyPlaylistId);
 const canManageSpotifyPlaylist = computed(() => showSpotifyIndicators.value);
+const canPullFromSpotify = computed(
+  () => canManageSpotifyPlaylist.value && hasSpotifyPlaylistLink.value
+);
 const spotifySyncActionLabel = computed(() =>
   hasSpotifyPlaylistLink.value ? '🔄 Update Spotify Playlist' : '🎧 Create Spotify Playlist'
 );
@@ -306,6 +311,33 @@ function closeSpotifyUpdateModal() {
   showSpotifyUpdateModal.value = false;
 }
 
+function openSpotifyOverwriteModal() {
+  if (!canPullFromSpotify.value) return;
+  showSpotifyOverwriteModal.value = true;
+}
+
+function closeSpotifyOverwriteModal() {
+  showSpotifyOverwriteModal.value = false;
+}
+
+async function fetchAllPlaylistTracks(playlistId: string): Promise<SpotifyTrack[]> {
+  const tracks: SpotifyTrack[] = [];
+  const limit = 50;
+  let offset = 0;
+
+  while (true) {
+    const result = await spotifyApi.getPlaylistTracks(playlistId, limit, offset);
+    tracks.push(...result.tracks);
+
+    offset += result.limit;
+    if (offset >= result.total || result.tracks.length === 0) {
+      break;
+    }
+  }
+
+  return tracks;
+}
+
 async function handleUpdateSpotifyPlaylist() {
   if (!canManageSpotifyPlaylist.value || !props.playlist.id) return;
 
@@ -347,6 +379,85 @@ async function handleUpdateSpotifyPlaylist() {
     );
   } finally {
     isUpdatingSpotifyPlaylist.value = false;
+  }
+}
+
+async function handleOverwriteLocalWithSpotify() {
+  if (!canPullFromSpotify.value || !props.playlist.id || !props.playlist.spotifyPlaylistId) return;
+
+  isSyncingFromSpotify.value = true;
+  try {
+    const spotifyTracks = await fetchAllPlaylistTracks(props.playlist.spotifyPlaylistId);
+
+    const existingSongsBySpotifyId = new Map(
+      songsStore.songs
+        .filter(song => song.spotifyId)
+        .map(song => [song.spotifyId as string, song])
+    );
+
+    let createdSongs = 0;
+    for (const track of spotifyTracks) {
+      const existingSong = existingSongsBySpotifyId.get(track.id);
+      if (existingSong?.id) {
+        continue;
+      }
+
+      const newSongId = await songsStore.addSong({
+        name: track.name,
+        durationSeconds: track.durationSeconds,
+        spotifyId: track.id,
+        albumArtUrl: track.images[0]?.url,
+        classIds: [],
+        tagIds: [],
+        usesWeights: false,
+      });
+
+      const resolvedSong = newSongId
+        ? songsStore.getSongById(newSongId)
+        : songsStore.songs.find(song => song.spotifyId === track.id);
+
+      if (resolvedSong?.id) {
+        existingSongsBySpotifyId.set(track.id, resolvedSong);
+        createdSongs += 1;
+      }
+    }
+
+    if (authStore.isAuthenticated && createdSongs > 0) {
+      await songsStore.syncToServer();
+    }
+
+    const currentSongsBySpotifyId = new Map(
+      songsStore.songs
+        .filter(song => song.spotifyId && song.id)
+        .map(song => [song.spotifyId as string, song.id as number])
+    );
+
+    const spotifySongIdsInOrder = spotifyTracks
+      .map(track => currentSongsBySpotifyId.get(track.id))
+      .filter((id): id is number => typeof id === 'number');
+
+    if (spotifySongIdsInOrder.length !== spotifyTracks.length) {
+      throw new Error('Could not map all Spotify songs into local songs. Local playlist was not changed.');
+    }
+
+    await playlistsStore.updatePlaylist(props.playlist.id, {
+      songIds: spotifySongIdsInOrder,
+    });
+
+    selectedSongs.value = [];
+    notificationsStore.showNotification(
+      `Local playlist overwritten from Spotify with ${spotifySongIdsInOrder.length} songs`,
+      'success'
+    );
+    closeSpotifyOverwriteModal();
+  } catch (error: any) {
+    console.error('Failed to overwrite local playlist from Spotify:', error);
+    notificationsStore.showNotification(
+      error?.message || 'Failed to overwrite local playlist from Spotify',
+      'error'
+    );
+  } finally {
+    isSyncingFromSpotify.value = false;
   }
 }
 
@@ -479,6 +590,13 @@ defineExpose({
           @click="openSpotifyUpdateModal"
         >
           {{ spotifySyncActionLabel }}
+        </button>
+        <button
+          v-if="canPullFromSpotify"
+          class="btn btn-spotify-pull"
+          @click="openSpotifyOverwriteModal"
+        >
+          ⬇️ Sync from Spotify (Overwrite Local)
         </button>
       </div>
 
@@ -717,6 +835,51 @@ defineExpose({
             :disabled="isUpdatingSpotifyPlaylist"
           >
             {{ isUpdatingSpotifyPlaylist ? 'Syncing...' : 'Continue' }}
+          </button>
+        </div>
+      </div>
+    </Modal>
+
+    <Modal :show="showSpotifyOverwriteModal" @close="closeSpotifyOverwriteModal">
+      <div class="spotify-overwrite-modal">
+        <h3>Overwrite local playlist from Spotify?</h3>
+        <p>
+          This will <strong>replace the songs and order in this local playlist</strong> with the linked Spotify playlist.
+        </p>
+        <p class="overwrite-warning">
+          ⚠️ Any local songs currently in this playlist but not in Spotify will be removed from this playlist.
+        </p>
+        <p>
+          Your song library is not deleted; only this playlist's contents are overwritten.
+        </p>
+
+        <div class="spotify-update-counts">
+          <div class="spotify-update-count-row">
+            <span>Local songs now</span>
+            <strong>{{ playlistSongs.length }}</strong>
+          </div>
+          <div class="spotify-update-count-row">
+            <span>Spotify source</span>
+            <strong><code>{{ playlist.spotifyPlaylistId }}</code></strong>
+          </div>
+        </div>
+
+        <div class="spotify-update-actions">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            @click="closeSpotifyOverwriteModal"
+            :disabled="isSyncingFromSpotify"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn btn-spotify-pull"
+            @click="handleOverwriteLocalWithSpotify"
+            :disabled="isSyncingFromSpotify"
+          >
+            {{ isSyncingFromSpotify ? 'Syncing...' : 'Overwrite Local Playlist' }}
           </button>
         </div>
       </div>
@@ -1191,6 +1354,15 @@ html.dark .song-list.available .song-item.selected .spotify-link {
   background-color: #18a44a;
 }
 
+.btn-spotify-pull {
+  background-color: var(--color-warning);
+  color: #ffffff;
+}
+
+.btn-spotify-pull:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
 .btn-small {
   padding: 0.4rem 0.8rem;
   font-size: 0.85rem;
@@ -1283,6 +1455,8 @@ html.dark .song-list.available .song-item.selected .song-meta span {
 .spotify-sync-action-row {
   display: flex;
   justify-content: flex-start;
+  gap: 0.5rem;
+  flex-wrap: wrap;
   margin: 0 0 1rem;
 }
 
@@ -1326,5 +1500,19 @@ html.dark .song-list.available .song-item.selected .song-meta span {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
+}
+
+.spotify-overwrite-modal h3 {
+  margin: 0 0 0.75rem;
+  color: var(--color-heading);
+}
+
+.spotify-overwrite-modal p {
+  margin: 0 0 1rem;
+  color: var(--color-text-light);
+}
+
+.overwrite-warning {
+  color: var(--color-warning);
 }
 </style>
