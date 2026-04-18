@@ -13,6 +13,8 @@ const SPOTIFY_TOKEN_URL = 'https://accounts.spotify.com/api/token';
  * - user-library-read: Access user's saved tracks and albums
  * - playlist-read-private: Access user's private playlists
  * - playlist-read-collaborative: Access collaborative playlists
+ * - playlist-modify-public: Modify user's public playlists
+ * - playlist-modify-private: Modify user's private playlists
  * - user-read-playback-state: Read current playback state
  * - user-modify-playback-state: Control playback (play, pause, skip, etc.)
  */
@@ -21,6 +23,8 @@ const SPOTIFY_SCOPES = [
   'user-library-read',
   'playlist-read-private',
   'playlist-read-collaborative',
+  'playlist-modify-public',
+  'playlist-modify-private',
   'user-read-playback-state',
   'user-modify-playback-state',
 ].join(' ');

@@ -5,9 +5,9 @@
   It coordinates between playlist list, detail, and form views.
 -->
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore, useAuthStore } from './stores';
+import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore, useAuthStore, useSpotifyStore } from './stores';
 import CompactNav from './components/CompactNav.vue';
 import PlaylistList from './components/PlaylistList.vue';
 import PlaylistForm from './components/PlaylistForm.vue';
@@ -33,7 +33,7 @@ const songsStore = useSongsStore();
 const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
 const authStore = useAuthStore();
-
+const spotifyStore = useSpotifyStore();
 // Track if initial data has loaded
 const isInitialized = ref(false);
 
@@ -106,8 +106,26 @@ onMounted(async () => {
     tagsStore.loadTags(),
   ]);
   
+  // Check Spotify connection if user is authenticated
+  if (authStore.isAuthenticated) {
+    await spotifyStore.checkConnection();
+  }
+  
   isInitialized.value = true;
 });
+
+watch(
+  () => authStore.isAuthenticated,
+  async (isAuthenticated, wasAuthenticated) => {
+    if (isAuthenticated && !spotifyStore.lastChecked) {
+      await spotifyStore.checkConnection();
+    }
+
+    if (!isAuthenticated && wasAuthenticated) {
+      spotifyStore.reset();
+    }
+  }
+);
 
 /**
  * Navigate to create playlist form.
@@ -228,12 +246,8 @@ function handleCancel() {
 
       <!-- Playlist List View -->
       <template v-else-if="route.name === 'playlists'">
-        <div class="action-bar">
-          <button class="btn btn-primary" @click="showCreatePlaylist">
-            + New Playlist
-          </button>
-        </div>
         <PlaylistList
+          @create="showCreatePlaylist"
           @edit="showEditPlaylist"
           @select="showPlaylistDetail"
         />
@@ -317,6 +331,7 @@ function handleCancel() {
       <template v-else-if="route.name === 'settings'">
         <Settings />
       </template>
+
     </main>
 
     <!-- Footer -->
@@ -365,47 +380,6 @@ function handleCancel() {
   color: var(--color-text-light);
 }
 
-/* Action bar */
-.action-bar {
-  display: flex;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-  flex-wrap: wrap;
-  padding: 0 1rem; /* Add padding here for alignment */
-}
-
-.btn {
-  padding: 0.75rem 1.25rem;
-  border: none;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s, transform 0.1s;
-}
-
-.btn:active {
-  transform: scale(0.98);
-}
-
-.btn-primary {
-  background: var(--color-primary);
-  color: var(--color-text-inverted);
-}
-
-.btn-primary:hover {
-  background: var(--color-primary-hover);
-}
-
-.btn-secondary {
-  background: var(--color-secondary);
-  color: var(--color-text);
-}
-
-.btn-secondary:hover {
-  background: var(--color-secondary-hover);
-}
-
 /* Footer */
 .app-footer {
   text-align: center;
@@ -428,4 +402,3 @@ function handleCancel() {
   margin: 0;
 }
 </style>
-

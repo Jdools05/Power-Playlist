@@ -264,6 +264,7 @@ export const useSongsStore = defineStore('songs', () => {
     addSong,
     updateSong,
     deleteSong,
+    syncToServer,
     clear,
     bulkAdd,
     // Getters

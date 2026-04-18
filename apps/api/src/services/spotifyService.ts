@@ -11,9 +11,23 @@ const SPOTIFY_API_BASE = 'https://api.spotify.com/v1';
  * 
  * Key features:
  * - Automatic token refresh via makeSpotifyRequest
+ * - Exponential backoff retry for rate limits (429) and server errors (5xx)
  * - User-friendly error handling
  * - Consistent data transformation
  */
+
+/**
+ * Retry Configuration
+ */
+const MAX_RETRIES = 3;
+const INITIAL_RETRY_DELAY_MS = 1000; // 1 second
+
+/**
+ * Sleep utility for retry delays
+ */
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
 
 interface SpotifyImage {
   url: string;
@@ -90,25 +104,29 @@ function transformTrack(track: SpotifyTrackFull): SpotifyTrack {
 }
 
 /**
- * Makes an authenticated request to the Spotify API with automatic token refresh.
+ * Makes an authenticated request to the Spotify API with automatic token refresh and retry logic.
  * 
- * This is the core function that ensures tokens are always valid. It:
+ * This is the core function that ensures tokens are always valid and handles transient failures. It:
  * 1. Calls getValidSpotifyToken() which refreshes if needed
  * 2. Makes the API request with the valid token
- * 3. Handles common Spotify API errors gracefully
+ * 3. Retries on 429 (rate limit) and 5xx (server errors) with exponential backoff
+ * 4. Respects Retry-After header from Spotify
+ * 5. Handles common Spotify API errors gracefully
  * 
  * All Spotify API calls should go through this function to benefit from
- * automatic token refresh.
+ * automatic token refresh and retry logic.
  * 
  * @param userId - Power Playlist user ID
  * @param endpoint - Spotify API endpoint (e.g., '/search', '/tracks/123')
  * @param params - Query parameters for the request
+ * @param attempt - Current retry attempt (internal use)
  * @returns Response data from Spotify API
  */
 async function makeSpotifyRequest<T>(
   userId: string,
   endpoint: string,
-  params?: Record<string, any>
+  params?: Record<string, any>,
+  attempt: number = 0
 ): Promise<T> {
   // This call automatically refreshes token if expired
   const accessToken = await getValidSpotifyToken(userId);
@@ -124,31 +142,144 @@ async function makeSpotifyRequest<T>(
     return response.data;
   } catch (error) {
     const axiosError = error as AxiosError;
+    const status = axiosError.response?.status;
+    
     console.error('Spotify API Error:', {
       endpoint,
-      status: axiosError.response?.status,
+      status,
+      attempt,
       data: axiosError.response?.data,
     });
 
-    // Provide user-friendly error messages
-    if (axiosError.response?.status === 401) {
-      throw new Error('Spotify authentication failed. Please reconnect your account.');
-    } else if (axiosError.response?.status === 429) {
-      throw new Error('Spotify rate limit exceeded. Please try again later.');
-    } else if (axiosError.response?.status === 404) {
-      throw new Error('Spotify resource not found.');
-    } else if (axiosError.response?.status === 403) {
-      throw new Error('Access to this Spotify resource is forbidden.');
+    // Handle rate limiting with retry
+    if (status === 429 && attempt < MAX_RETRIES) {
+      // Check for Retry-After header (in seconds)
+      const retryAfter = axiosError.response?.headers?.['retry-after'];
+      const delayMs = retryAfter 
+        ? parseInt(retryAfter) * 1000 
+        : INITIAL_RETRY_DELAY_MS * Math.pow(2, attempt); // Exponential backoff
+      
+      console.log(`Rate limited. Retrying after ${delayMs}ms (attempt ${attempt + 1}/${MAX_RETRIES})`);
+      await sleep(delayMs);
+      return makeSpotifyRequest<T>(userId, endpoint, params, attempt + 1);
     }
 
-    throw new Error('Spotify API request failed');
+    // Handle server errors with retry
+    if (status && status >= 500 && status < 600 && attempt < MAX_RETRIES) {
+      const delayMs = INITIAL_RETRY_DELAY_MS * Math.pow(2, attempt); // Exponential backoff
+      console.log(`Server error ${status}. Retrying after ${delayMs}ms (attempt ${attempt + 1}/${MAX_RETRIES})`);
+      await sleep(delayMs);
+      return makeSpotifyRequest<T>(userId, endpoint, params, attempt + 1);
+    }
+
+    // Provide user-friendly error messages for non-retryable errors
+    if (status === 401) {
+      throw new Error('Spotify authentication failed. Please reconnect your account.');
+    } else if (status === 403) {
+      throw new Error('Access to this Spotify resource is forbidden.');
+    } else if (status === 404) {
+      throw new Error('Spotify resource not found.');
+    } else if (status === 429) {
+      // Max retries exceeded
+      throw new Error('Spotify rate limit exceeded. Please try again later.');
+    } else if (status && status >= 500 && status < 600) {
+      // Max retries exceeded for server errors
+      throw new Error('Spotify service is temporarily unavailable. Please try again later.');
+    } else if (status && status >= 400 && status < 500) {
+      // Other client errors
+      throw new Error(`Spotify API error: ${axiosError.response?.data || 'Invalid request'}`);
+    }
+
+    // Generic error
+    throw new Error('Spotify API request failed. Please try again.');
   }
 }
 
+async function makeSpotifyWriteRequest<T>(
+  userId: string,
+  endpoint: string,
+  method: 'PUT' | 'POST',
+  data: Record<string, unknown>,
+  attempt: number = 0
+): Promise<T> {
+  const accessToken = await getValidSpotifyToken(userId);
+
+  try {
+    const response = await axios.request<T>({
+      method,
+      url: `${SPOTIFY_API_BASE}${endpoint}`,
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+      },
+      data,
+    });
+
+    return response.data;
+  } catch (error) {
+    const axiosError = error as AxiosError;
+    const status = axiosError.response?.status;
+
+    console.error('Spotify API Write Error:', {
+      endpoint,
+      method,
+      status,
+      attempt,
+      data: axiosError.response?.data,
+    });
+
+    if (status === 429 && attempt < MAX_RETRIES) {
+      const retryAfter = axiosError.response?.headers?.['retry-after'];
+      const delayMs = retryAfter
+        ? parseInt(retryAfter) * 1000
+        : INITIAL_RETRY_DELAY_MS * Math.pow(2, attempt);
+
+      console.log(`Write rate limited. Retrying after ${delayMs}ms (attempt ${attempt + 1}/${MAX_RETRIES})`);
+      await sleep(delayMs);
+      return makeSpotifyWriteRequest<T>(userId, endpoint, method, data, attempt + 1);
+    }
+
+    if (status && status >= 500 && status < 600 && attempt < MAX_RETRIES) {
+      const delayMs = INITIAL_RETRY_DELAY_MS * Math.pow(2, attempt);
+      console.log(`Write server error ${status}. Retrying after ${delayMs}ms (attempt ${attempt + 1}/${MAX_RETRIES})`);
+      await sleep(delayMs);
+      return makeSpotifyWriteRequest<T>(userId, endpoint, method, data, attempt + 1);
+    }
+
+    if (status === 401) {
+      throw new Error('Spotify authentication failed. Please reconnect your account.');
+    } else if (status === 403) {
+      throw new Error('Access to modify this Spotify playlist is forbidden.');
+    } else if (status === 404) {
+      throw new Error('Spotify playlist not found.');
+    } else if (status === 429) {
+      throw new Error('Spotify rate limit exceeded. Please try again later.');
+    } else if (status && status >= 500 && status < 600) {
+      throw new Error('Spotify service is temporarily unavailable. Please try again later.');
+    } else if (status && status >= 400 && status < 500) {
+      throw new Error(`Spotify API error: ${axiosError.response?.data || 'Invalid request'}`);
+    }
+
+    throw new Error('Spotify API request failed. Please try again.');
+  }
+}
+
+/**
+ * Searches for tracks on Spotify matching the given query.
+ * 
+ * Note: Spotify's search endpoint has a maximum limit of 10 results per page.
+ * Returns normalized track data with pagination support.
+ * Automatically retries on rate limits and server errors.
+ * 
+ * @param userId - Power Playlist user ID
+ * @param query - Search query string
+ * @param limit - Number of results to return (max 10)
+ * @param offset - Offset for pagination
+ * @returns Normalized search results with tracks and pagination info
+ */
 export async function searchTracks(
   userId: string,
   query: string,
-  limit: number = 20,
+  limit: number = 10,
   offset: number = 0
 ): Promise<SpotifySearchResult> {
   const response = await makeSpotifyRequest<SpotifySearchResponse>(
@@ -157,7 +288,7 @@ export async function searchTracks(
     {
       q: query,
       type: 'track',
-      limit: Math.min(limit, 50),
+      limit: Math.min(limit, 10), // Spotify search max limit is 10
       offset,
     }
   );
@@ -170,6 +301,16 @@ export async function searchTracks(
   };
 }
 
+/**
+ * Gets details for a single track by Spotify track ID.
+ * 
+ * Returns normalized track data.
+ * Automatically retries on rate limits and server errors.
+ * 
+ * @param userId - Power Playlist user ID
+ * @param trackId - Spotify track ID
+ * @returns Normalized track data
+ */
 export async function getTrack(userId: string, trackId: string): Promise<SpotifyTrack> {
   const track = await makeSpotifyRequest<SpotifyTrackFull>(
     userId,
@@ -179,6 +320,16 @@ export async function getTrack(userId: string, trackId: string): Promise<Spotify
   return transformTrack(track);
 }
 
+/**
+ * Gets audio features for a track (tempo, key, energy, etc.).
+ * 
+ * Returns raw Spotify audio features data.
+ * Automatically retries on rate limits and server errors.
+ * 
+ * @param userId - Power Playlist user ID
+ * @param trackId - Spotify track ID
+ * @returns Spotify audio features object
+ */
 export async function getAudioFeatures(userId: string, trackId: string) {
   return makeSpotifyRequest(userId, `/audio-features/${trackId}`);
 }
@@ -213,6 +364,17 @@ interface SpotifySavedTracksResponse {
   offset: number;
 }
 
+/**
+ * Gets user's saved (liked) tracks from Spotify library.
+ * 
+ * Returns normalized track data with pagination support.
+ * Automatically retries on rate limits and server errors.
+ * 
+ * @param userId - Power Playlist user ID
+ * @param limit - Number of results to return (max 50)
+ * @param offset - Offset for pagination
+ * @returns Normalized search results with tracks and pagination info
+ */
 export async function getSavedTracks(
   userId: string,
   limit: number = 20,
@@ -249,7 +411,10 @@ interface SpotifyPlaylistFull {
   id: string;
   name: string;
   description: string | null;
-  tracks: {
+  items?: {
+    total: number;
+  };
+  tracks?: {
     total: number;
   };
   images: SpotifyImage[];
@@ -266,6 +431,17 @@ interface SpotifyPlaylistsResponse {
   offset: number;
 }
 
+/**
+ * Gets user's Spotify playlists.
+ * 
+ * Returns normalized playlist data with pagination support.
+ * Automatically retries on rate limits and server errors.
+ * 
+ * @param userId - Power Playlist user ID
+ * @param limit - Number of results to return (max 50)
+ * @param offset - Offset for pagination
+ * @returns Normalized playlist data with pagination info
+ */
 export async function getUserPlaylists(
   userId: string,
   limit: number = 20,
@@ -285,8 +461,10 @@ export async function getUserPlaylists(
       id: playlist.id,
       name: playlist.name,
       description: playlist.description,
-      trackCount: playlist.tracks.total,
-      images: playlist.images,
+      // Spotify now returns playlist item count under `items.total`.
+      // Keep `tracks.total` fallback for compatibility.
+      trackCount: playlist.items?.total ?? playlist.tracks?.total ?? 0,
+      images: playlist.images || [],
       spotifyUri: playlist.uri,
       externalUrl: playlist.external_urls.spotify,
     })),
@@ -298,14 +476,37 @@ export async function getUserPlaylists(
 
 interface SpotifyPlaylistTracksResponse {
   items: Array<{
-    track: SpotifyTrackFull;
-    added_at: string;
+    // Current field from Spotify docs
+    item?: SpotifyTrackFull | null;
+    // Backward-compatible field (deprecated by Spotify)
+    track?: SpotifyTrackFull | null;
+    added_at: string | null;
   }>;
   total: number;
   limit: number;
   offset: number;
 }
 
+interface SpotifyPlaylistWriteResponse {
+  snapshot_id: string;
+}
+
+interface SpotifyCreatedPlaylistResponse {
+  id: string;
+}
+
+/**
+ * Gets tracks from a specific Spotify playlist.
+ * 
+ * Returns normalized track data with pagination support.
+ * Automatically retries on rate limits and server errors.
+ * 
+ * @param userId - Power Playlist user ID
+ * @param playlistId - Spotify playlist ID
+ * @param limit - Number of results to return (max 50)
+ * @param offset - Offset for pagination
+ * @returns Normalized search results with tracks and pagination info
+ */
 export async function getPlaylistTracks(
   userId: string,
   playlistId: string,
@@ -314,17 +515,105 @@ export async function getPlaylistTracks(
 ): Promise<SpotifySearchResult> {
   const response = await makeSpotifyRequest<SpotifyPlaylistTracksResponse>(
     userId,
-    `/playlists/${playlistId}/tracks`,
+    `/playlists/${playlistId}/items`,
     {
       limit: Math.min(limit, 50),
       offset,
+      additional_types: 'track',
     }
   );
 
   return {
-    tracks: response.items.map(item => transformTrack(item.track)),
+    tracks: response.items
+      .map(item => item.item ?? item.track)
+      .filter(
+        (track): track is SpotifyTrackFull =>
+          !!track &&
+          typeof track === 'object' &&
+          'id' in track &&
+          'artists' in track &&
+          'album' in track &&
+          'duration_ms' in track
+      )
+      .map(transformTrack),
     total: response.total,
     limit: response.limit,
     offset: response.offset,
   };
+}
+
+/**
+ * Replaces a Spotify playlist's items so it exactly matches the provided song order.
+ * Only linked Spotify tracks should be provided.
+ *
+ * @param userId - Power Playlist user ID
+ * @param playlistId - Spotify playlist ID
+ * @param spotifyTrackIdsInOrder - Ordered Spotify track IDs
+ */
+export async function replacePlaylistItems(
+  userId: string,
+  playlistId: string,
+  spotifyTrackIdsInOrder: string[]
+): Promise<{ snapshotId: string }> {
+  const uris = spotifyTrackIdsInOrder.map(id =>
+    id.startsWith('spotify:track:') ? id : `spotify:track:${id}`
+  );
+
+  const chunks: string[][] = [];
+  for (let i = 0; i < uris.length; i += 100) {
+    chunks.push(uris.slice(i, i + 100));
+  }
+
+  const firstChunk = chunks[0] ?? [];
+  const replaceResponse = await makeSpotifyWriteRequest<SpotifyPlaylistWriteResponse>(
+    userId,
+    `/playlists/${playlistId}/items`,
+    'PUT',
+    { uris: firstChunk }
+  );
+
+  let snapshotId = replaceResponse.snapshot_id;
+
+  for (let i = 1; i < chunks.length; i++) {
+    const chunk = chunks[i];
+    if (!chunk) continue;
+
+    const appendResponse = await makeSpotifyWriteRequest<SpotifyPlaylistWriteResponse>(
+      userId,
+      `/playlists/${playlistId}/items`,
+      'POST',
+      { uris: chunk }
+    );
+
+    snapshotId = appendResponse.snapshot_id;
+  }
+
+  return { snapshotId };
+}
+
+/**
+ * Creates a Spotify playlist for the current user.
+ *
+ * @param userId - Power Playlist user ID
+ * @param name - Spotify playlist name
+ * @param description - Optional playlist description
+ */
+export async function createPlaylist(
+  userId: string,
+  name: string,
+  description?: string
+): Promise<{ playlistId: string }> {
+  const createdPlaylist = await makeSpotifyWriteRequest<SpotifyCreatedPlaylistResponse>(
+    userId,
+    '/me/playlists',
+    'POST',
+    {
+      name,
+      description: description ?? '',
+      public: false,
+      collaborative: false,
+    }
+  );
+
+  return { playlistId: createdPlaylist.id };
 }

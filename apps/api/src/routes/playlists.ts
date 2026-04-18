@@ -3,6 +3,20 @@ import type { CreatePlaylistInput, UpdatePlaylistInput } from '@power-playlist/s
 import { prisma } from '../db.js';
 import { toSharedPlaylist } from '../adapters.js';
 
+async function getOrderedValidSongIds(songIds: number[], userId: string): Promise<number[]> {
+  if (songIds.length === 0) {
+    return [];
+  }
+
+  const existingSongs = await prisma.song.findMany({
+    where: { id: { in: songIds }, userId, deletedAt: null },
+    select: { id: true },
+  });
+
+  const existingSongIds = new Set(existingSongs.map((song: { id: number }) => song.id));
+  return songIds.filter((id) => existingSongIds.has(id));
+}
+
 export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, done: () => void) {
   // CRUD endpoints for Playlists
   fastify.get('/playlists', async (request, reply) => {
@@ -41,11 +55,8 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
       return reply.status(401).send({ message: 'Unauthorized' });
     }
     const { songIds, ...rest } = req.body;
-    const validSongIds = songIds && songIds.length > 0
-      ? (await prisma.song.findMany({
-          where: { id: { in: songIds }, userId: req.session.user.id, deletedAt: null },
-          select: { id: true }
-        })).map((s: { id: number }) => s.id)
+    const validSongIds = songIds
+      ? await getOrderedValidSongIds(songIds, req.session.user.id)
       : [];
     const newPlaylist = await prisma.playlist.create({
         data: {
@@ -107,10 +118,7 @@ export function registerPlaylistRoutes(fastify: FastifyInstance, options: any, d
     
     let validSongIds = songIds;
     if (songIds !== undefined && songIds.length > 0) {
-      validSongIds = (await prisma.song.findMany({
-        where: { id: { in: songIds }, userId: req.session.user.id, deletedAt: null },
-        select: { id: true }
-      })).map((s: { id: number }) => s.id);
+      validSongIds = await getOrderedValidSongIds(songIds, req.session.user.id);
     } else if (songIds !== undefined) {
       validSongIds = [];
     }
