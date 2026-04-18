@@ -44,7 +44,22 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: power-playlist-api-secret
-                  key: google-client-id
+                  key: google-client-secret
+            - name: SPOTIFY_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: power-playlist-api-secret
+                  key: spotify-client-id
+            - name: SPOTIFY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: power-playlist-api-secret
+                  key: spotify-client-secret
+            - name: SPOTIFY_REDIRECT_URI
+              valueFrom:
+                secretKeyRef:
+                  name: power-playlist-api-secret
+                  key: spotify-redirect-uri
             - name: VITE_API_BASE_URL
               valueFrom:
                 configMapKeyRef:
