@@ -8,16 +8,46 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { db } from '../db';
-import type { Song, CreateSongInput } from 'shared';
+import type { Song, CreateSongInput, WeightCategory } from 'shared';
 import { LIMITS, LIMIT_MESSAGES } from '../constants';
 import { API_BASE_URL } from '../config';
 import { useSyncStatusStore } from './syncStatusStore';
+
+export type CollectionUpdateMode = 'add' | 'set';
+export type BulkSongWeightValue = WeightCategory | 'none';
+
+export interface BulkSongEditInput {
+  updateMode: CollectionUpdateMode;
+  classIds?: number[];
+  tagIds?: number[];
+  weight?: BulkSongWeightValue;
+}
 
 export const useSongsStore = defineStore('songs', () => {
   // Reactive state
   const songs = ref<Song[]>([]);
   const isLoading = ref(false);
   const error = ref<string | null>(null);
+
+  function normalizeIds(ids: number[] | undefined): number[] {
+    if (!ids) return [];
+    return Array.from(
+      new Set(ids.filter(id => Number.isInteger(id) && id > 0))
+    );
+  }
+
+  function mergeUniqueIds(existingIds: number[], idsToAdd: number[]): number[] {
+    const idSet = new Set(existingIds);
+    for (const id of idsToAdd) {
+      idSet.add(id);
+    }
+    return Array.from(idSet);
+  }
+
+  function areIdArraysEqual(a: number[], b: number[]): boolean {
+    if (a.length !== b.length) return false;
+    return a.every((value, index) => value === b[index]);
+  }
 
   /**
    * Load all songs from the database into the store.
@@ -118,6 +148,118 @@ export const useSongsStore = defineStore('songs', () => {
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Failed to update song';
       console.error('Failed to update song:', e);
+    }
+  }
+
+  /**
+   * Apply bulk edits to multiple songs.
+   * Class/tag updates can either add to existing values or set replacements.
+   * Weight updates are always set as a single exclusive value.
+   */
+  async function bulkEditSongs(songIds: number[], updates: BulkSongEditInput): Promise<void> {
+    const syncStatusStore = useSyncStatusStore();
+    error.value = null;
+
+    const targetSongIds = Array.from(
+      new Set(songIds.filter(id => Number.isInteger(id) && id > 0))
+    );
+
+    if (targetSongIds.length === 0) {
+      return;
+    }
+
+    const shouldUpdateClasses = updates.classIds !== undefined;
+    const shouldUpdateTags = updates.tagIds !== undefined;
+    const shouldUpdateWeight = updates.weight !== undefined;
+
+    if (!shouldUpdateClasses && !shouldUpdateTags && !shouldUpdateWeight) {
+      return;
+    }
+
+    const normalizedClassIds = normalizeIds(updates.classIds);
+    const normalizedTagIds = normalizeIds(updates.tagIds);
+    const now = new Date();
+    let updatedCount = 0;
+
+    try {
+      await db.transaction('rw', db.songs, async () => {
+        for (const id of targetSongIds) {
+          const song = await db.songs.get(id);
+          if (!song || song.deletedAt) {
+            continue;
+          }
+
+          const songUpdates: Partial<CreateSongInput> = {};
+          let hasChanges = false;
+
+          if (shouldUpdateClasses) {
+            const nextClassIds = updates.updateMode === 'set'
+              ? normalizedClassIds
+              : mergeUniqueIds(song.classIds, normalizedClassIds);
+
+            if (!areIdArraysEqual(song.classIds, nextClassIds)) {
+              songUpdates.classIds = nextClassIds;
+              hasChanges = true;
+            }
+          }
+
+          if (shouldUpdateTags) {
+            const currentTagIds = song.tagIds || [];
+            const nextTagIds = updates.updateMode === 'set'
+              ? normalizedTagIds
+              : mergeUniqueIds(currentTagIds, normalizedTagIds);
+
+            if (!areIdArraysEqual(currentTagIds, nextTagIds)) {
+              songUpdates.tagIds = nextTagIds;
+              hasChanges = true;
+            }
+          }
+
+          if (shouldUpdateWeight) {
+            if (updates.weight === 'none') {
+              if (song.usesWeights || song.weightCategory !== undefined) {
+                songUpdates.usesWeights = false;
+                songUpdates.weightCategory = undefined;
+                hasChanges = true;
+              }
+            } else if (!song.usesWeights || song.weightCategory !== updates.weight) {
+              songUpdates.usesWeights = true;
+              songUpdates.weightCategory = updates.weight;
+              hasChanges = true;
+            }
+          }
+
+          if (hasChanges) {
+            await db.songs.update(id, {
+              ...songUpdates,
+              updatedAt: now,
+            });
+            updatedCount++;
+          }
+        }
+      });
+
+      if (updatedCount === 0) {
+        return;
+      }
+
+      await loadSongs();
+
+      const { useAuthStore } = await import('./authStore');
+      const authStore = useAuthStore();
+      if (authStore.isAuthenticated) {
+        syncStatusStore.startSync();
+        syncToServer()
+          .then(() => syncStatusStore.endSync(true))
+          .catch(err => {
+            console.error('Failed to sync bulk song update to server:', err);
+            syncStatusStore.endSync(false, 'Failed to sync bulk song update');
+          });
+      }
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : 'Failed to bulk update songs';
+      console.error('Failed to bulk update songs:', e);
+      throw e;
     }
   }
 
@@ -263,6 +405,7 @@ export const useSongsStore = defineStore('songs', () => {
     loadAll,
     addSong,
     updateSong,
+    bulkEditSongs,
     deleteSong,
     syncToServer,
     clear,
