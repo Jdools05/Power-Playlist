@@ -49,8 +49,8 @@ kubectl exec -it deployment/power-playlist-api -- npx prisma migrate deploy
 
 Sensitive data is loaded from K8s Secrets as requested. 
 - `power-playlist-db-secret` contains the DB password and the full connection string.
-- `power-playlist-api-secret` contains the session secret plus Google and Spotify OAuth credentials.
-- `power-playlist-api-config` contains the public-facing URLs.
+- `power-playlist-api-secret` contains the session secret and OAuth credentials.
+- `power-playlist-api-config` contains the public-facing URLs and `SPOTIFY_REDIRECT_URI`.
 
 ## Building Docker Images
 
