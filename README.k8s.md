@@ -19,7 +19,7 @@ This project is configured to run on a Kubernetes cluster with Traefik as the In
 ## Deployment Steps
 
 1.  **Configure Secrets:**
-    Edit `k8s/db-secret.yaml` and `k8s/api-secret.yaml` with your actual passwords and credentials (like Google OAuth).
+    Edit `k8s/db-secret.yaml` and `k8s/api-secret.yaml` with your actual passwords and credentials (Google + Spotify OAuth, session secret).
     Apply them:
     ```bash
     kubectl apply -f k8s/db-secret.yaml
@@ -49,8 +49,8 @@ kubectl exec -it deployment/power-playlist-api -- npx prisma migrate deploy
 
 Sensitive data is loaded from K8s Secrets as requested. 
 - `power-playlist-db-secret` contains the DB password and the full connection string.
-- `power-playlist-api-secret` contains the session secret and Google OAuth credentials.
-- `power-playlist-api-config` contains the public-facing URLs.
+- `power-playlist-api-secret` contains the session secret and OAuth credentials.
+- `power-playlist-api-config` contains the public-facing URLs and `SPOTIFY_REDIRECT_URI`.
 
 ## Building Docker Images
 
@@ -79,4 +79,3 @@ The \--network=host\ flag allows the Docker build process to use the host's netw
 - Building behind certain corporate firewalls
 - Package registries (npm, etc.) require specific network configurations
 - DNS resolution issues during build time
-

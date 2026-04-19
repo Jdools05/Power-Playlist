@@ -3,9 +3,10 @@ kind: ConfigMap
 metadata:
   name: power-playlist-api-config
 data:
-  VITE_API_BASE_URL: "https://power-playlist.jdools.com"
+  VITE_API_BASE_URL: "https://power-playlist.jdools.com/api"
   VITE_FRONTEND_BASE_URL: "https://power-playlist.jdools.com"
   VITE_IS_PRODUCTION: "true"
+  SPOTIFY_REDIRECT_URI: "https://power-playlist.jdools.com/api/auth/spotify/callback"
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -44,7 +45,22 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: power-playlist-api-secret
-                  key: google-client-id
+                  key: google-client-secret
+            - name: SPOTIFY_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: power-playlist-api-secret
+                  key: spotify-client-id
+            - name: SPOTIFY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: power-playlist-api-secret
+                  key: spotify-client-secret
+            - name: SPOTIFY_REDIRECT_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: power-playlist-api-config
+                  key: SPOTIFY_REDIRECT_URI
             - name: VITE_API_BASE_URL
               valueFrom:
                 configMapKeyRef:
