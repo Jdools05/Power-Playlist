@@ -18,6 +18,9 @@ interface GoogleUser {
     picture: string;
 }
 
+interface UpdatePreferencesBody {
+  darkMode: boolean;
+}
 
 export function registerAuthRoutes(fastify: FastifyInstance, options: any, done: () => void) {
 
@@ -64,6 +67,7 @@ export function registerAuthRoutes(fastify: FastifyInstance, options: any, done:
           name: googleUser.name,
           email: googleUser.email,
           avatarUrl: googleUser.picture,
+          darkMode: false,
         },
       });
       
@@ -85,6 +89,27 @@ export function registerAuthRoutes(fastify: FastifyInstance, options: any, done:
       }
     }
     reply.code(401).send({ error: 'Unauthorized' });
+  });
+
+  fastify.patch<{ Body: UpdatePreferencesBody }>('/me/preferences', async (request, reply) => {
+    if (!request.session.user) {
+      return reply.code(401).send({ error: 'Unauthorized' });
+    }
+
+    const darkMode = request.body && typeof request.body.darkMode === 'boolean'
+      ? request.body.darkMode
+      : undefined;
+
+    if (typeof darkMode !== 'boolean') {
+      return reply.code(400).send({ error: 'Invalid darkMode preference' });
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id: request.session.user.id },
+      data: { darkMode },
+    });
+
+    return toSharedUser(updatedUser);
   });
 
   fastify.post('/auth/logout', async (request, reply) => {
