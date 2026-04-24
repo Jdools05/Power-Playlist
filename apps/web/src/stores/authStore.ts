@@ -7,6 +7,7 @@ import { usePlaylistsStore } from './playlistsStore';
 import { useClassesStore } from './classesStore';
 import { useTagsStore } from './tagsStore';
 import { useSyncStatusStore } from './syncStatusStore';
+import { useThemeStore } from './themeStore';
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null);
@@ -152,6 +153,20 @@ export const useAuthStore = defineStore('auth', () => {
         const userData: User = await response.json(); // Cast to User type
         user.value = userData;
         isAuthenticated.value = true;
+
+        try {
+          const themeStore = useThemeStore();
+          if (typeof userData.darkMode === 'boolean') {
+            if (themeStore.isDarkMode !== userData.darkMode) {
+              await themeStore.setDarkMode(userData.darkMode);
+            }
+          } else {
+            await updateDarkModePreference(themeStore.isDarkMode);
+          }
+        } catch (error) {
+          console.error('Failed to sync dark mode preference:', error);
+        }
+
         await syncAndFetchData();
       } else {
         user.value = null;
@@ -184,10 +199,33 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  async function updateDarkModePreference(darkMode: boolean) {
+    if (!isAuthenticated.value || !user.value) {
+      return;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/me/preferences`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({ darkMode }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to update dark mode preference: ${response.statusText}`);
+    }
+
+    const updatedUser: User = await response.json();
+    user.value = updatedUser;
+  }
+
   return {
     user,
     isAuthenticated,
     fetchUser,
     logout,
+    updateDarkModePreference,
   };
 });
