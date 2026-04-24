@@ -6,6 +6,7 @@ import type { Song } from 'shared';
 
 let mockIsAuthenticated = true;
 let mockSpotifyConnected = true;
+const mockBulkEditSongs = vi.fn();
 
 const mockSongs: Song[] = [
   {
@@ -50,7 +51,10 @@ vi.mock('../../stores', async (importOriginal) => {
     ...actual,
     useSongsStore: vi.fn(() => ({
       songs: mockSongs,
+      isLoading: false,
       formatDuration: (seconds: number) => `${Math.floor(seconds/60)}:${(seconds%60).toString().padStart(2,'0')}`,
+      bulkEditSongs: mockBulkEditSongs,
+      deleteSong: vi.fn(),
     })),
     useClassesStore: vi.fn(() => ({
       classes: [],
@@ -67,28 +71,44 @@ vi.mock('../../stores', async (importOriginal) => {
   };
 });
 
+function mountSongLibrary() {
+  return mount(SongLibrary, {
+    global: {
+      stubs: {
+        SongFilter: {
+          template: '<div />',
+          props: ['songs'],
+          emits: ['update:filtered-songs'],
+          mounted() {
+            this.$emit('update:filtered-songs', this.songs);
+          },
+        },
+        BulkSongEditModal: {
+          template: `
+            <div v-if="show">
+              <button class="apply-bulk" @click="$emit('apply', { updateMode: 'add', classIds: [1] })">
+                Apply
+              </button>
+            </div>
+          `,
+          props: ['show', 'selectedCount', 'isSubmitting'],
+          emits: ['close', 'apply'],
+        },
+      },
+    },
+  });
+}
+
 describe('SongLibrary.vue', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     mockIsAuthenticated = true;
     mockSpotifyConnected = true;
+    vi.clearAllMocks();
   });
 
   it('displays weight information for songs that use them', async () => {
-    const wrapper = mount(SongLibrary, {
-      global: {
-        stubs: {
-          SongFilter: {
-            template: '<div />',
-            props: ['songs'],
-            emits: ['update:filtered-songs'],
-            mounted() {
-              this.$emit('update:filtered-songs', this.songs);
-            },
-          },
-        },
-      },
-    });
+    const wrapper = mountSongLibrary();
     
     await wrapper.vm.$nextTick();
 
@@ -110,20 +130,7 @@ describe('SongLibrary.vue', () => {
   });
 
   it('shows Spotify linked badge for songs with spotifyId', async () => {
-    const wrapper = mount(SongLibrary, {
-      global: {
-        stubs: {
-          SongFilter: {
-            template: '<div />',
-            props: ['songs'],
-            emits: ['update:filtered-songs'],
-            mounted() {
-              this.$emit('update:filtered-songs', this.songs);
-            },
-          },
-        },
-      },
-    });
+    const wrapper = mountSongLibrary();
 
     await wrapper.vm.$nextTick();
 
@@ -138,23 +145,39 @@ describe('SongLibrary.vue', () => {
   it('hides Spotify linked badges when Spotify is disconnected', async () => {
     mockSpotifyConnected = false;
 
-    const wrapper = mount(SongLibrary, {
-      global: {
-        stubs: {
-          SongFilter: {
-            template: '<div />',
-            props: ['songs'],
-            emits: ['update:filtered-songs'],
-            mounted() {
-              this.$emit('update:filtered-songs', this.songs);
-            },
-          },
-        },
-      },
-    });
+    const wrapper = mountSongLibrary();
 
     await wrapper.vm.$nextTick();
 
     expect(wrapper.find('.spotify-link').exists()).toBe(false);
+  });
+
+  it('bulk edits selected songs', async () => {
+    const wrapper = mountSongLibrary();
+    await wrapper.vm.$nextTick();
+
+    const bulkModeButton = wrapper.findAll('button').find(button => button.text().includes('Bulk Edit Songs'));
+    expect(bulkModeButton).toBeDefined();
+    await bulkModeButton!.trigger('click');
+
+    const heavySongCard = wrapper.findAll('.song-card').find(card => card.text().includes('Song with heavy weights'));
+    const noWeightSongCard = wrapper.findAll('.song-card').find(card => card.text().includes('Song without weights'));
+    expect(heavySongCard).toBeDefined();
+    expect(noWeightSongCard).toBeDefined();
+
+    await heavySongCard!.find('.bulk-checkbox input').setValue(true);
+    await noWeightSongCard!.find('.bulk-checkbox input').setValue(true);
+
+    const editSelectedButton = wrapper.findAll('button').find(button => button.text().includes('Edit Selected (2)'));
+    expect(editSelectedButton).toBeDefined();
+    await editSelectedButton!.trigger('click');
+
+    await wrapper.find('.apply-bulk').trigger('click');
+
+    expect(mockBulkEditSongs).toHaveBeenCalledTimes(1);
+    expect(mockBulkEditSongs).toHaveBeenCalledWith(
+      expect.arrayContaining([1, 2]),
+      { updateMode: 'add', classIds: [1] }
+    );
   });
 });

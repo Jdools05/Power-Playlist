@@ -9,6 +9,8 @@ import { computed, ref } from 'vue';
 import { useSongsStore, useClassesStore, useTagsStore, useAuthStore, useSpotifyStore } from '../stores';
 import type { Song, WeightCategory, Tag } from 'shared';
 import SongFilter from './SongFilter.vue';
+import BulkSongEditModal from './BulkSongEditModal.vue';
+import type { BulkSongEditInput } from '../stores/songsStore';
 
 const emit = defineEmits<{
   (e: 'edit', song: Song): void;
@@ -23,6 +25,10 @@ const authStore = useAuthStore();
 const spotifyStore = useSpotifyStore();
 
 const filteredSongs = ref<Song[]>([]);
+const isBulkEditMode = ref(false);
+const selectedSongIds = ref<number[]>([]);
+const showBulkEditModal = ref(false);
+const isBulkUpdating = ref(false);
 
 const sortedSongs = computed(() => {
   return [...filteredSongs.value].sort((a, b) => 
@@ -32,6 +38,17 @@ const sortedSongs = computed(() => {
 
 const showSpotifyIndicators = computed(
   () => authStore.isAuthenticated && spotifyStore.isConnected
+);
+
+const selectedSongCount = computed(() => selectedSongIds.value.length);
+const visibleSongIds = computed(() =>
+  sortedSongs.value
+    .map(song => song.id)
+    .filter((id): id is number => typeof id === 'number')
+);
+const allVisibleSelected = computed(() =>
+  visibleSongIds.value.length > 0 &&
+  visibleSongIds.value.every(id => selectedSongIds.value.includes(id))
 );
 
 function getWeightClass(category: WeightCategory | undefined) {
@@ -75,6 +92,74 @@ function capitalize(str: string | undefined) {
   if (!str) return '';
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
+
+function toggleBulkEditMode() {
+  if (isBulkEditMode.value) {
+    isBulkEditMode.value = false;
+    selectedSongIds.value = [];
+    showBulkEditModal.value = false;
+    return;
+  }
+
+  isBulkEditMode.value = true;
+}
+
+function isSongSelected(song: Song): boolean {
+  if (!song.id) return false;
+  return selectedSongIds.value.includes(song.id);
+}
+
+function toggleSongSelection(song: Song) {
+  if (!song.id) return;
+
+  const index = selectedSongIds.value.indexOf(song.id);
+  if (index === -1) {
+    selectedSongIds.value.push(song.id);
+  } else {
+    selectedSongIds.value.splice(index, 1);
+  }
+}
+
+function toggleSelectAllVisibleSongs() {
+  if (allVisibleSelected.value) {
+    const visibleIds = new Set(visibleSongIds.value);
+    selectedSongIds.value = selectedSongIds.value.filter(id => !visibleIds.has(id));
+    return;
+  }
+
+  const selectedSet = new Set(selectedSongIds.value);
+  for (const id of visibleSongIds.value) {
+    selectedSet.add(id);
+  }
+  selectedSongIds.value = Array.from(selectedSet);
+}
+
+function openBulkEditModal() {
+  if (selectedSongCount.value === 0) return;
+  showBulkEditModal.value = true;
+}
+
+function closeBulkEditModal() {
+  if (isBulkUpdating.value) return;
+  showBulkEditModal.value = false;
+}
+
+async function applyBulkEdit(payload: BulkSongEditInput) {
+  if (selectedSongCount.value === 0) return;
+
+  isBulkUpdating.value = true;
+
+  try {
+    await songsStore.bulkEditSongs(selectedSongIds.value, payload);
+    showBulkEditModal.value = false;
+    isBulkEditMode.value = false;
+    selectedSongIds.value = [];
+  } catch (error) {
+    console.error('Failed to bulk edit songs:', error);
+  } finally {
+    isBulkUpdating.value = false;
+  }
+}
 </script>
 
 <template>
@@ -82,6 +167,25 @@ function capitalize(str: string | undefined) {
     <div class="header">
       <h2>Song Library</h2>
       <div class="header-actions">
+        <button class="btn btn-secondary" @click="toggleBulkEditMode">
+          {{ isBulkEditMode ? 'Done Bulk Edit' : 'Bulk Edit Songs' }}
+        </button>
+        <button
+          v-if="isBulkEditMode"
+          class="btn btn-secondary"
+          :disabled="visibleSongIds.length === 0"
+          @click="toggleSelectAllVisibleSongs"
+        >
+          {{ allVisibleSelected ? 'Deselect Visible' : 'Select Visible' }}
+        </button>
+        <button
+          v-if="isBulkEditMode"
+          class="btn btn-primary"
+          :disabled="selectedSongCount === 0"
+          @click="openBulkEditModal"
+        >
+          Edit Selected ({{ selectedSongCount }})
+        </button>
         <button class="btn btn-secondary" @click="emit('manage-tags')">
           🏷️ Manage Tags
         </button>
@@ -116,7 +220,19 @@ function capitalize(str: string | undefined) {
         v-for="song in sortedSongs"
         :key="song.id"
         class="song-card"
+        :class="{
+          'bulk-mode': isBulkEditMode,
+          'bulk-selected': isSongSelected(song)
+        }"
       >
+        <label v-if="isBulkEditMode" class="bulk-checkbox">
+          <input
+            type="checkbox"
+            :checked="isSongSelected(song)"
+            @change="toggleSongSelection(song)"
+          />
+        </label>
+
         <div v-if="song.albumArtUrl" class="song-album-art">
           <img :src="song.albumArtUrl" :alt="song.name" />
         </div>
@@ -163,7 +279,7 @@ function capitalize(str: string | undefined) {
             </span>
           </div>
         </div>
-        <div class="song-actions">
+        <div v-if="!isBulkEditMode" class="song-actions">
           <button
             class="btn-icon"
             title="Edit song"
@@ -181,6 +297,14 @@ function capitalize(str: string | undefined) {
         </div>
       </div>
     </div>
+
+    <BulkSongEditModal
+      :show="showBulkEditModal"
+      :selected-count="selectedSongCount"
+      :is-submitting="isBulkUpdating"
+      @close="closeBulkEditModal"
+      @apply="applyBulkEdit"
+    />
   </div>
 </template>
 
@@ -248,6 +372,26 @@ function capitalize(str: string | undefined) {
 .song-card:hover {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); /* This shadow works for both modes */
   border-color: var(--color-primary);
+}
+
+.song-card.bulk-mode {
+  align-items: center;
+}
+
+.song-card.bulk-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.bulk-checkbox {
+  display: flex;
+  align-items: center;
+}
+
+.bulk-checkbox input {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
 }
 
 .song-album-art {
