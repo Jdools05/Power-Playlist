@@ -6,9 +6,17 @@ export const useThemeStore = defineStore('theme', {
     isDarkMode: false, // Initial value, will be updated in initializeTheme
   }),
   actions: {
+    async persistThemeSetting() {
+      await db.settings.put({ key: 'theme', value: this.isDarkMode ? 'dark' : 'light' });
+    },
+    async setDarkMode(enabled: boolean) {
+      this.isDarkMode = enabled;
+      this.applyTheme();
+      await this.persistThemeSetting();
+    },
     async toggleDarkMode() {
       this.applyTheme();
-      await db.settings.put({ key: 'theme', value: this.isDarkMode ? 'dark' : 'light' });
+      await this.persistThemeSetting();
     },
     applyTheme() {
       if (this.isDarkMode) {
@@ -27,7 +35,7 @@ export const useThemeStore = defineStore('theme', {
         // If no setting is in the DB, use the browser's preference
         this.isDarkMode = prefersDark;
         // Save the initial theme to the DB
-        await db.settings.put({ key: 'theme', value: this.isDarkMode ? 'dark' : 'light' });
+        await this.persistThemeSetting();
       }
       
       this.applyTheme();

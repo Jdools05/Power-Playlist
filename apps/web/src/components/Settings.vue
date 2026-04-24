@@ -42,6 +42,21 @@ async function logout() {
   await authStore.logout();
 }
 
+async function handleThemeChange() {
+  await themeStore.toggleDarkMode();
+
+  if (!authStore.isAuthenticated) {
+    return;
+  }
+
+  try {
+    await authStore.updateDarkModePreference(isDarkMode.value);
+  } catch (error) {
+    console.error('Failed to sync dark mode preference:', error);
+    notificationsStore.showNotification('Dark mode preference was saved locally but failed to sync to your account.', 'error');
+  }
+}
+
 async function handleSync() {
   console.log('Syncing data to the backend...');
   try {
@@ -100,7 +115,7 @@ async function handleSync() {
     <div class="theme-settings setting-section">
       <h3>Theme</h3>
       <label class="toggle-switch">
-        <input type="checkbox" v-model="isDarkMode" @change="themeStore.toggleDarkMode">
+        <input type="checkbox" v-model="isDarkMode" @change="handleThemeChange">
         <span class="slider round"></span>
         <span>Dark Mode</span>
       </label>
