@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "prisma generate && tsc",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "db:reset-sequences": "prisma db execute --schema prisma/schema.prisma --file prisma/reset-sequences.sql"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",

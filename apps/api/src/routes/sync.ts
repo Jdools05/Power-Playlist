@@ -1,5 +1,5 @@
 import { FastifyInstance } from 'fastify';
-import { prisma } from '../db.js';
+import { alignAutoIncrementSequences, prisma } from '../db.js';
 import { toSharedSong, toSharedPlaylist, toSharedClass, toSharedTag } from '../adapters.js';
 import { Song, Playlist, ExerciseClass, Tag } from '@power-playlist/shared';
 import { Prisma } from '@prisma/client';
@@ -127,6 +127,8 @@ export function registerSyncRoutes(fastify: FastifyInstance, options: any, done:
                     });
                 }
             });
+
+            await alignAutoIncrementSequences();
 
             return { message: 'Sync successful' };
         } catch (error) {

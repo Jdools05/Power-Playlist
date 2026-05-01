@@ -16,6 +16,7 @@ import cookie from '@fastify/cookie';
 import session from '@fastify/session';
 
 import { registerAuthRoutes } from './auth.js';
+import { alignAutoIncrementSequences } from './db.js';
 
 const fastify = Fastify({
   logger: true,
@@ -96,6 +97,7 @@ const start = async () => {
     const port = parseInt(process.env.PORT || '3000', 10);
     const host = '0.0.0.0';
 
+    await alignAutoIncrementSequences();
     await fastify.listen({ port, host });
     console.log(`🚀 Server ready at http://${host}:${port}`);
   } catch (err) {
