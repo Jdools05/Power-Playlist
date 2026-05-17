@@ -20,7 +20,15 @@ RUN npm run build:shared
 
 # Build Web frontend
 WORKDIR /app/apps/web
-# Build without environment variables - they will be injected at runtime
+
+ARG VITE_API_BASE_URL=""
+ARG VITE_FRONTEND_BASE_URL=""
+ARG VITE_IS_PRODUCTION="false"
+
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+ENV VITE_FRONTEND_BASE_URL=$VITE_FRONTEND_BASE_URL
+ENV VITE_IS_PRODUCTION=$VITE_IS_PRODUCTION
+
 RUN npm run build
 
 # Stage 2: Production (Nginx)

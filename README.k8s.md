@@ -56,15 +56,22 @@ Sensitive data is loaded from K8s Secrets as requested.
 
 ### Quick Build (Automated)
 Use the provided build script which handles both API and Web images:
-`ash
+```bash
 ./build-and-push.sh
-`
+```
 
-**Note:** The build script uses \--network=host\ flag which is required for Docker builds on some networks/systems to allow package downloads during the build process.
+Before building, the script pulls live release values from your cluster:
+- Secrets: `power-playlist-db-secret`, `power-playlist-api-secret`
+- ConfigMap: `power-playlist-api-config`
+
+You can override names/namespace with:
+`K8S_NAMESPACE`, `K8S_DB_SECRET_NAME`, `K8S_API_SECRET_NAME`, `K8S_API_CONFIGMAP_NAME`, and `DOCKERHUB_USERNAME`.
+
+**Note:** The build script uses `--network=host`, which is required on some networks/systems to allow package downloads during Docker builds.
 
 ### Manual Build
 If you need to build manually:
-`ash
+```bash
 # API Image
 docker build --network=host -t jdools05/power-playlist-api:latest -f Dockerfile.api .
 docker push jdools05/power-playlist-api:latest
@@ -72,7 +79,7 @@ docker push jdools05/power-playlist-api:latest
 # Web Image  
 docker build --network=host -t jdools05/power-playlist-web:latest -f Dockerfile.web .
 docker push jdools05/power-playlist-web:latest
-`
+```
 
 ### Why --network=host?
 The \--network=host\ flag allows the Docker build process to use the host's network stack, which is necessary when:
