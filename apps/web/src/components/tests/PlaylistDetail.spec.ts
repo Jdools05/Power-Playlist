@@ -107,6 +107,32 @@ describe('PlaylistDetail.vue', () => {
     expect(wrapper.text()).toContain('spotify_playlist_123');
   });
 
+  it('shows selected songs bubble with count and total duration', async () => {
+    const wrapper = mount(PlaylistDetail, {
+      props: { playlist: mockPlaylist },
+      global: { plugins: [pinia] },
+    });
+
+    const songs = wrapper.findAll('.song-item');
+    await songs[0].trigger('click');
+
+    let bubble = wrapper.find('.selected-songs-bubble');
+    expect(bubble.exists()).toBe(true);
+    expect(bubble.text()).toContain('1 selected');
+    expect(bubble.text()).toContain('3:00');
+
+    await songs[1].trigger('click');
+
+    bubble = wrapper.find('.selected-songs-bubble');
+    expect(bubble.text()).toContain('2 selected');
+    expect(bubble.text()).toContain('6:20');
+
+    await songs[0].trigger('click');
+    await songs[1].trigger('click');
+
+    expect(wrapper.find('.selected-songs-bubble').exists()).toBe(false);
+  });
+
   it('shows Spotify update warning modal with linked/unlinked counts', async () => {
     const wrapper = mount(PlaylistDetail, {
       props: { playlist: mockPlaylist },

@@ -240,6 +240,25 @@ const totalDuration = computed(() => {
   return playlistsStore.formatPlaylistDuration(props.playlist.id);
 });
 
+const selectedPlaylistSongs = computed(() => {
+  if (selectedSongs.value.length === 0) {
+    return [] as Song[];
+  }
+
+  const selectedSongIds = new Set(selectedSongs.value);
+  return playlistSongs.value.filter(song => song.id && selectedSongIds.has(song.id));
+});
+
+const selectedPlaylistSongCount = computed(() => selectedPlaylistSongs.value.length);
+
+const selectedPlaylistDuration = computed(() => {
+  const totalSelectedSeconds = selectedPlaylistSongs.value.reduce(
+    (total, song) => total + song.durationSeconds,
+    0
+  );
+  return songsStore.formatDuration(totalSelectedSeconds);
+});
+
 /**
  * Get class names for a song.
  */
@@ -802,6 +821,19 @@ defineExpose({
         </div>
       </div>
     </section>
+
+    <transition name="selection-bubble-fade">
+      <div
+        v-if="selectedPlaylistSongCount > 0"
+        class="selected-songs-bubble"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="selected-songs-bubble-count">{{ selectedPlaylistSongCount }} selected</span>
+        <span class="selected-songs-bubble-divider">•</span>
+        <span>⏱️ {{ selectedPlaylistDuration }}</span>
+      </div>
+    </transition>
 
     <Modal :show="showSpotifyUpdateModal" @close="closeSpotifyUpdateModal">
       <div class="spotify-update-modal">
@@ -1398,6 +1430,43 @@ html.dark .song-list.available .song-item.selected .spotify-link {
 
 .btn-remove:hover {
   background: var(--color-background-mute);
+}
+
+.selected-songs-bubble {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-primary-hover);
+  background: var(--color-primary);
+  color: var(--color-text-inverted);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2);
+  font-size: 0.9rem;
+  font-weight: 600;
+  z-index: 1100;
+}
+
+.selected-songs-bubble-count {
+  white-space: nowrap;
+}
+
+.selected-songs-bubble-divider {
+  opacity: 0.8;
+}
+
+.selection-bubble-fade-enter-active,
+.selection-bubble-fade-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.selection-bubble-fade-enter-from,
+.selection-bubble-fade-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
 }
 
 /* Available songs styling */
