@@ -133,6 +133,43 @@ describe('PlaylistDetail.vue', () => {
     expect(wrapper.find('.selected-songs-bubble').exists()).toBe(false);
   });
 
+  it('shows selected songs bubble for add songs selection', async () => {
+    const songsStore = useSongsStore(pinia);
+    songsStore.songs = [
+      ...mockSongs,
+      {
+        id: 105,
+        name: 'Song 5',
+        durationSeconds: 150,
+        classIds: [2],
+        tagIds: [1],
+      },
+    ] as any;
+
+    const wrapper = mount(PlaylistDetail, {
+      props: { playlist: mockPlaylist },
+      global: { plugins: [pinia] },
+    });
+
+    (wrapper.vm as any).filteredAvailableSongs = songsStore.songs.filter(
+      song => !mockPlaylist.songIds.includes(song.id!)
+    );
+    await wrapper.vm.$nextTick();
+
+    const addSongItem = wrapper.find('.song-list.available .song-item');
+    expect(addSongItem.exists()).toBe(true);
+
+    await addSongItem.trigger('click');
+
+    let bubble = wrapper.find('.selected-songs-bubble');
+    expect(bubble.exists()).toBe(true);
+    expect(bubble.text()).toContain('1 selected to add');
+    expect(bubble.text()).toContain('2:30');
+
+    await addSongItem.trigger('click');
+    expect(wrapper.find('.selected-songs-bubble').exists()).toBe(false);
+  });
+
   it('shows Spotify update warning modal with linked/unlinked counts', async () => {
     const wrapper = mount(PlaylistDetail, {
       props: { playlist: mockPlaylist },

@@ -240,25 +240,6 @@ const totalDuration = computed(() => {
   return playlistsStore.formatPlaylistDuration(props.playlist.id);
 });
 
-const selectedPlaylistSongs = computed(() => {
-  if (selectedSongs.value.length === 0) {
-    return [] as Song[];
-  }
-
-  const selectedSongIds = new Set(selectedSongs.value);
-  return playlistSongs.value.filter(song => song.id && selectedSongIds.has(song.id));
-});
-
-const selectedPlaylistSongCount = computed(() => selectedPlaylistSongs.value.length);
-
-const selectedPlaylistDuration = computed(() => {
-  const totalSelectedSeconds = selectedPlaylistSongs.value.reduce(
-    (total, song) => total + song.durationSeconds,
-    0
-  );
-  return songsStore.formatDuration(totalSelectedSeconds);
-});
-
 /**
  * Get class names for a song.
  */
@@ -292,6 +273,55 @@ function capitalize(str: string | undefined) {
 }
 
 const songsToAdd = ref<number[]>([]);
+
+const selectedPlaylistSongs = computed(() => {
+  if (selectedSongs.value.length === 0) {
+    return [] as Song[];
+  }
+
+  const selectedSongIds = new Set(selectedSongs.value);
+  return playlistSongs.value.filter(song => song.id && selectedSongIds.has(song.id));
+});
+
+const selectedAddSongs = computed(() => {
+  if (songsToAdd.value.length === 0) {
+    return [] as Song[];
+  }
+
+  return songsToAdd.value
+    .map(songId => songsStore.getSongById(songId))
+    .filter((song): song is Song => !!song && !song.deletedAt);
+});
+
+const selectedPlaylistSongCount = computed(() => selectedPlaylistSongs.value.length);
+const selectedAddSongCount = computed(() => selectedAddSongs.value.length);
+const selectedTotalSongCount = computed(
+  () => selectedPlaylistSongCount.value + selectedAddSongCount.value
+);
+
+const selectedPlaylistDurationSeconds = computed(() =>
+  selectedPlaylistSongs.value.reduce((total, song) => total + song.durationSeconds, 0)
+);
+
+const selectedAddDurationSeconds = computed(() =>
+  selectedAddSongs.value.reduce((total, song) => total + song.durationSeconds, 0)
+);
+
+const selectedTotalDuration = computed(() =>
+  songsStore.formatDuration(selectedPlaylistDurationSeconds.value + selectedAddDurationSeconds.value)
+);
+
+const selectedSongsSummaryLabel = computed(() => {
+  if (selectedAddSongCount.value > 0 && selectedPlaylistSongCount.value > 0) {
+    return `${selectedTotalSongCount.value} selected (${selectedAddSongCount.value} to add)`;
+  }
+
+  if (selectedAddSongCount.value > 0) {
+    return `${selectedAddSongCount.value} selected to add`;
+  }
+
+  return `${selectedPlaylistSongCount.value} selected`;
+});
 
 /**
  * Add selected songs to the playlist.
@@ -824,14 +854,14 @@ defineExpose({
 
     <transition name="selection-bubble-fade">
       <div
-        v-if="selectedPlaylistSongCount > 0"
+        v-if="selectedTotalSongCount > 0"
         class="selected-songs-bubble"
         role="status"
         aria-live="polite"
       >
-        <span class="selected-songs-bubble-count">{{ selectedPlaylistSongCount }} selected</span>
+        <span class="selected-songs-bubble-count">{{ selectedSongsSummaryLabel }}</span>
         <span class="selected-songs-bubble-divider">•</span>
-        <span>⏱️ {{ selectedPlaylistDuration }}</span>
+        <span>⏱️ {{ selectedTotalDuration }}</span>
       </div>
     </transition>
 
