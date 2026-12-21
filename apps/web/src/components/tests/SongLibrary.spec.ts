@@ -68,6 +68,9 @@ vi.mock('../../stores', async (importOriginal) => {
     useSpotifyStore: vi.fn(() => ({
       isConnected: mockSpotifyConnected,
     })),
+    useNotificationsStore: vi.fn(() => ({
+      showNotification: vi.fn(),
+    })),
   };
 });
 

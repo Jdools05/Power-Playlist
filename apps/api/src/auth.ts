@@ -116,11 +116,12 @@ export function registerAuthRoutes(fastify: FastifyInstance, options: any, done:
     if (request.session) {
       try {
         await request.session.destroy();
+        const isSecure = request.protocol === 'https' || request.headers['x-forwarded-proto'] === 'https';
         reply.clearCookie('sessionId', {
           path: '/',
           httpOnly: true,
-          secure: true, // set to true in production
-          sameSite: 'none'
+          secure: isSecure,
+          sameSite: 'lax'
         });
         return reply.code(200).send({ message: 'Logged out successfully' });
       } catch (err) {

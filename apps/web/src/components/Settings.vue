@@ -43,7 +43,7 @@ async function logout() {
 }
 
 async function handleThemeChange() {
-  await themeStore.toggleDarkMode();
+  await themeStore.setDarkMode(isDarkMode.value);
 
   if (!authStore.isAuthenticated) {
     return;
@@ -256,6 +256,8 @@ async function handleSync() {
 }
 .btn:disabled {
   background-color: var(--color-disabled);
+  color: var(--color-disabled-text);
+  border: 1px solid var(--color-border);
   cursor: not-allowed;
   transform: none;
 }

@@ -30,6 +30,10 @@ const allowedOrigins = [
 
 const isProduction = process.env.VITE_IS_PRODUCTION === 'true';
 
+if (isProduction && !process.env.SESSION_SECRET) {
+  fastify.log.warn('SESSION_SECRET is not set in production! Configure a strong random secret.');
+}
+
 // Register CORS
 fastify.register(cors, {
   origin: allowedOrigins,
@@ -42,10 +46,11 @@ fastify.register(cookie);
 fastify.register(session, {
   secret: process.env.SESSION_SECRET || 'a-very-long-and-random-secret-string-for-session', // CHANGE THIS in production
   cookie: {
+    path: '/',
     secure: 'auto',
     httpOnly: true,
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-    sameSite: isProduction ? 'none' : 'lax'
+    sameSite: 'lax'
   }
 });
 

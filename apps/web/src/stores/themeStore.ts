@@ -15,6 +15,7 @@ export const useThemeStore = defineStore('theme', {
       await this.persistThemeSetting();
     },
     async toggleDarkMode() {
+      this.isDarkMode = !this.isDarkMode;
       this.applyTheme();
       await this.persistThemeSetting();
     },

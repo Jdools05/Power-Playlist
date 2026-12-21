@@ -19,6 +19,34 @@ interface SpotifyTokenResponse {
   scope: string;
 }
 
+export class SpotifyTokenError extends Error {
+  public readonly statusCode: number;
+  public readonly code: string;
+
+  constructor(message: string, statusCode: number = 401, code: string = 'spotify_auth_error') {
+    super(message);
+    this.name = 'SpotifyTokenError';
+    this.statusCode = statusCode;
+    this.code = code;
+  }
+}
+
+async function clearSpotifyTokens(userId: string): Promise<void> {
+  try {
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        spotifyUserId: null,
+        spotifyAccessToken: null,
+        spotifyRefreshToken: null,
+        spotifyTokenExpiry: null,
+      },
+    });
+  } catch (err) {
+    console.error('Failed to clear revoked Spotify tokens:', err);
+  }
+}
+
 /**
  * Refreshes or returns a valid Spotify access token for a user.
  * 
@@ -47,7 +75,11 @@ export async function refreshSpotifyToken(userId: string): Promise<string> {
   });
 
   if (!user || !user.spotifyRefreshToken) {
-    throw new Error('User does not have Spotify connected');
+    throw new SpotifyTokenError(
+      'Spotify is not connected. Please connect your account in Settings.',
+      401,
+      'spotify_not_connected'
+    );
   }
 
   // Check if token is still valid (with buffer)
@@ -69,7 +101,11 @@ export async function refreshSpotifyToken(userId: string): Promise<string> {
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
 
   if (!clientId || !clientSecret) {
-    throw new Error('Spotify credentials not configured');
+    throw new SpotifyTokenError(
+      'Spotify integration is temporarily unavailable due to server configuration.',
+      503,
+      'spotify_not_configured'
+    );
   }
 
   // Prepare refresh token request (OAuth 2.0 refresh_token grant)
@@ -112,8 +148,35 @@ export async function refreshSpotifyToken(userId: string): Promise<string> {
 
     return access_token;
   } catch (error: any) {
-    console.error('Error refreshing Spotify token:', error.response?.data || error.message);
-    throw new Error('Failed to refresh Spotify token');
+    const responseData = error?.response?.data;
+    const responseStatus = error?.response?.status;
+    const oauthError = typeof responseData?.error === 'string' ? responseData.error : undefined;
+
+    console.error('Error refreshing Spotify token:', {
+      userId,
+      status: responseStatus,
+      oauthError,
+      message: error?.message,
+    });
+
+    if (
+      oauthError === 'invalid_grant' ||
+      responseStatus === 400 ||
+      responseStatus === 401
+    ) {
+      await clearSpotifyTokens(userId);
+      throw new SpotifyTokenError(
+        'Your Spotify connection expired or was revoked. Please reconnect your account in Settings.',
+        401,
+        'spotify_token_revoked'
+      );
+    }
+
+    throw new SpotifyTokenError(
+      'Failed to refresh Spotify connection. Please try again later.',
+      502,
+      'spotify_refresh_failed'
+    );
   }
 }
 

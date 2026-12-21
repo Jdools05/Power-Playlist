@@ -9,6 +9,7 @@ import { ref, computed, watch } from 'vue';
 import { useSongsStore, useClassesStore, useTagsStore, useAuthStore, useNotificationsStore, useSpotifyStore } from '../stores';
 import type { WeightCategory } from '@power-playlist/shared';
 import * as spotifyApi from '../services/spotifyApiClient';
+import { SpotifyAuthError } from '../services/spotifyApiClient';
 
 // Events emitted to parent
 const emit = defineEmits<{
@@ -93,7 +94,11 @@ async function performSpotifySearch(offset: number = spotifySearchOffset.value) 
     spotifySearchOffset.value = result.offset;
     spotifySearchTotal.value = result.total;
   } catch (error: any) {
-    spotifyError.value = error.message || 'Failed to search Spotify';
+    if (error instanceof SpotifyAuthError) {
+      spotifyStore.setConnected(false);
+      notificationsStore.showNotification(error.message, 'error');
+    }
+    spotifyError.value = error?.message || 'Failed to search Spotify';
     spotifySearchResults.value = [];
     spotifySearchOffset.value = 0;
     spotifySearchTotal.value = 0;
