@@ -271,7 +271,7 @@ export function registerSyncRoutes(fastify: FastifyInstance, options: any, done:
                 }
 
                 return { classesSynced, tagsSynced, songsSynced, playlistsSynced };
-            });
+            }, { maxWait: 10000, timeout: 30000 });
 
             await alignAutoIncrementSequences();
 

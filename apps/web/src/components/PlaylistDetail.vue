@@ -459,15 +459,18 @@ async function handleOverwriteLocalWithSpotify() {
         continue;
       }
 
-      const newSongId = await songsStore.addSong({
-        name: track.name,
-        durationSeconds: track.durationSeconds,
-        spotifyId: track.id,
-        albumArtUrl: track.images[0]?.url,
-        classIds: [],
-        tagIds: [],
-        usesWeights: false,
-      });
+      const newSongId = await songsStore.addSong(
+        {
+          name: track.name,
+          durationSeconds: track.durationSeconds,
+          spotifyId: track.id,
+          albumArtUrl: track.images[0]?.url,
+          classIds: [],
+          tagIds: [],
+          usesWeights: false,
+        },
+        { skipSync: true }
+      );
 
       const resolvedSong = newSongId
         ? songsStore.getSongById(newSongId)
