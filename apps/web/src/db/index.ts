@@ -111,4 +111,180 @@ export async function initializeDatabase(): Promise<void> {
       { name: 'Legs', color: '#f39c12', createdAt: now, updatedAt: now },
     ]);
   }
+
+  if (import.meta.env.DEV) {
+    await seedDevMockData(now);
+  }
+}
+
+async function seedDevMockData(now: Date): Promise<void> {
+  const [songCount, playlistCount] = await Promise.all([
+    db.songs.count(),
+    db.playlists.count(),
+  ]);
+
+  if (songCount > 0 || playlistCount > 0) {
+    return;
+  }
+
+  const [classes, tags] = await Promise.all([
+    db.exerciseClasses.toArray(),
+    db.tags.toArray(),
+  ]);
+
+  const danceId = classes.find((c) => c.name === 'Dance2Fit')?.id ?? classes[0]?.id;
+  const piyoId = classes.find((c) => c.name === 'PiYo')?.id ?? classes[1]?.id ?? danceId;
+
+  const warmupId = tags.find((t) => t.name === 'Warmup')?.id;
+  const cooldownId = tags.find((t) => t.name === 'Cooldown')?.id;
+  const armsId = tags.find((t) => t.name === 'Arms')?.id;
+  const legsId = tags.find((t) => t.name === 'Legs')?.id;
+
+  const compactIds = (ids: Array<number | undefined>) =>
+    ids.filter((id): id is number => typeof id === 'number');
+
+  const songSeedData: Array<Omit<Song, 'id' | 'createdAt' | 'updatedAt'>> = [
+    {
+      name: 'Blinding Lights',
+      durationSeconds: 200,
+      classIds: compactIds([danceId]),
+      tagIds: compactIds([warmupId]),
+      usesWeights: false,
+    },
+    {
+      name: 'Levitating',
+      durationSeconds: 203,
+      classIds: compactIds([danceId]),
+      tagIds: compactIds([legsId]),
+      usesWeights: false,
+    },
+    {
+      name: 'Physical',
+      durationSeconds: 194,
+      classIds: compactIds([danceId]),
+      tagIds: compactIds([armsId]),
+      usesWeights: true,
+      weightCategory: 'normal',
+    },
+    {
+      name: 'Run the World (Girls)',
+      durationSeconds: 236,
+      classIds: compactIds([danceId]),
+      tagIds: compactIds([legsId]),
+      usesWeights: true,
+      weightCategory: 'heavy',
+    },
+    {
+      name: 'Uptown Funk',
+      durationSeconds: 270,
+      classIds: compactIds([danceId]),
+      tagIds: compactIds([armsId, legsId]),
+      usesWeights: true,
+      weightCategory: 'normal',
+    },
+    {
+      name: 'Can\'t Hold Us',
+      durationSeconds: 258,
+      classIds: compactIds([danceId]),
+      tagIds: compactIds([legsId]),
+      usesWeights: true,
+      weightCategory: 'heavy',
+    },
+    {
+      name: 'Shake It Off',
+      durationSeconds: 219,
+      classIds: compactIds([danceId]),
+      tagIds: compactIds([warmupId]),
+      usesWeights: false,
+    },
+    {
+      name: 'Stronger',
+      durationSeconds: 218,
+      classIds: compactIds([piyoId]),
+      tagIds: compactIds([armsId]),
+      usesWeights: true,
+      weightCategory: 'light',
+    },
+    {
+      name: 'Rise Up',
+      durationSeconds: 253,
+      classIds: compactIds([piyoId]),
+      tagIds: compactIds([cooldownId]),
+      usesWeights: false,
+    },
+    {
+      name: 'Breathe Me',
+      durationSeconds: 274,
+      classIds: compactIds([piyoId]),
+      tagIds: compactIds([cooldownId]),
+      usesWeights: false,
+    },
+    {
+      name: 'Titanium',
+      durationSeconds: 245,
+      classIds: compactIds([danceId, piyoId]),
+      tagIds: compactIds([armsId]),
+      usesWeights: true,
+      weightCategory: 'normal',
+    },
+    {
+      name: 'Don\'t Start Now',
+      durationSeconds: 183,
+      classIds: compactIds([danceId]),
+      tagIds: compactIds([legsId]),
+      usesWeights: false,
+    },
+    {
+      name: 'Dog Days Are Over',
+      durationSeconds: 252,
+      classIds: compactIds([piyoId]),
+      tagIds: compactIds([warmupId]),
+      usesWeights: false,
+    },
+    {
+      name: 'Electric Feel',
+      durationSeconds: 229,
+      classIds: compactIds([piyoId]),
+      tagIds: compactIds([legsId]),
+      usesWeights: true,
+      weightCategory: 'light',
+    },
+  ];
+
+  const songIds = await db.songs.bulkAdd(
+    songSeedData.map((song) => ({
+      ...song,
+      createdAt: now,
+      updatedAt: now,
+    })),
+    { allKeys: true }
+  );
+
+  const pickSongs = (...indices: number[]) =>
+    compactIds(indices.map((index) => songIds[index]));
+
+  const dayMs = 86_400_000;
+  await db.playlists.bulkAdd([
+    {
+      name: 'Tuesday Night Dance2Fit',
+      description: 'High-energy cardio flow building into upper-body weights and a slow stretch.',
+      songIds: pickSongs(0, 1, 2, 3, 4, 9),
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      name: 'Morning PiYo Core & Balance',
+      description: 'Low-impact strength sequence with light dumbbells and long cooldown tracks.',
+      songIds: pickSongs(12, 7, 13, 8, 9),
+      createdAt: new Date(now.getTime() - dayMs),
+      updatedAt: new Date(now.getTime() - dayMs),
+    },
+    {
+      name: 'Saturday Strength & Cardio',
+      description: 'Heavy leg blocks mixed with fast transitions for peak intensity.',
+      songIds: pickSongs(6, 11, 5, 10, 3, 8),
+      createdAt: new Date(now.getTime() - dayMs * 3),
+      updatedAt: new Date(now.getTime() - dayMs * 3),
+    },
+  ]);
 }
