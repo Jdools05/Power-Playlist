@@ -4,13 +4,16 @@ import { useClassesStore, useTagsStore } from '../stores';
 import Modal from './Modal.vue';
 import type { BulkSongEditInput, BulkSongWeightValue } from '../stores/songsStore';
 
-const props = withDefaults(defineProps<{
-  show: boolean;
-  selectedCount: number;
-  isSubmitting?: boolean;
-}>(), {
-  isSubmitting: false,
-});
+const props = withDefaults(
+  defineProps<{
+    show: boolean;
+    selectedCount: number;
+    isSubmitting?: boolean;
+  }>(),
+  {
+    isSubmitting: false,
+  }
+);
 
 const emit = defineEmits<{
   (e: 'close'): void;
@@ -29,10 +32,11 @@ const selectedClassIds = ref<number[]>([]);
 const selectedTagIds = ref<number[]>([]);
 const selectedWeight = ref<BulkSongWeightValue>('normal');
 
-const canSubmit = computed(() =>
-  !props.isSubmitting &&
-  props.selectedCount > 0 &&
-  (updateClasses.value || updateTags.value || updateWeights.value)
+const canSubmit = computed(
+  () =>
+    !props.isSubmitting &&
+    props.selectedCount > 0 &&
+    (updateClasses.value || updateTags.value || updateWeights.value)
 );
 
 watch(
@@ -77,16 +81,12 @@ function isTagSelected(tagId: number): boolean {
 }
 
 function closeModal() {
-  if (props.isSubmitting) {
-    return;
-  }
+  if (props.isSubmitting) return;
   emit('close');
 }
 
 function applyChanges() {
-  if (!canSubmit.value) {
-    return;
-  }
+  if (!canSubmit.value) return;
 
   const payload: BulkSongEditInput = {
     updateMode: updateMode.value,
@@ -111,13 +111,13 @@ function applyChanges() {
 <template>
   <Modal :show="show" @close="closeModal">
     <div class="bulk-edit-modal">
-      <h3>Bulk Edit Songs</h3>
-      <p class="selected-count">
-        Editing <strong>{{ selectedCount }}</strong> songs
+      <h3>Bulk edit songs</h3>
+      <p class="selected-count tabular">
+        Editing <strong>{{ selectedCount }}</strong> {{ selectedCount === 1 ? 'song' : 'songs' }}
       </p>
 
-      <div class="form-group">
-        <label>Class/Tag update mode</label>
+      <div class="form-field">
+        <label class="form-label">Class and tag update mode</label>
         <div class="mode-options">
           <label class="mode-option">
             <input v-model="updateMode" type="radio" value="add" :disabled="isSubmitting" />
@@ -125,12 +125,12 @@ function applyChanges() {
           </label>
           <label class="mode-option">
             <input v-model="updateMode" type="radio" value="set" :disabled="isSubmitting" />
-            <span>Set (replace existing values)</span>
+            <span>Replace existing values</span>
           </label>
         </div>
       </div>
 
-      <div class="form-group">
+      <div class="form-field">
         <label class="section-toggle">
           <input v-model="updateClasses" type="checkbox" :disabled="isSubmitting" />
           <span>Update classes</span>
@@ -150,7 +150,7 @@ function applyChanges() {
         </div>
       </div>
 
-      <div class="form-group">
+      <div class="form-field">
         <label class="section-toggle">
           <input v-model="updateTags" type="checkbox" :disabled="isSubmitting" />
           <span>Update tags</span>
@@ -160,22 +160,31 @@ function applyChanges() {
             v-for="tag in tagsStore.tags"
             :key="tag.id"
             type="button"
-            class="chip tag-chip"
+            class="chip"
             :class="{ selected: isTagSelected(tag.id!) }"
-            :style="tag.color && isTagSelected(tag.id!) ? {
-              background: tag.color,
-              borderColor: tag.color,
-              color: '#fff',
-            } : {}"
+            :style="
+              tag.color && isTagSelected(tag.id!)
+                ? {
+                    backgroundColor: tag.color,
+                    borderColor: tag.color,
+                    color: '#fff',
+                  }
+                : {}
+            "
             :disabled="isSubmitting"
             @click="toggleTag(tag.id!)"
           >
-            {{ tag.name }}
+            <span
+              v-if="tag.color && !isTagSelected(tag.id!)"
+              class="chip-dot"
+              :style="{ backgroundColor: tag.color }"
+            ></span>
+            <span>{{ tag.name }}</span>
           </button>
         </div>
       </div>
 
-      <div class="form-group">
+      <div class="form-field">
         <label class="section-toggle">
           <input v-model="updateWeights" type="checkbox" :disabled="isSubmitting" />
           <span>Set weight category</span>
@@ -215,7 +224,11 @@ function applyChanges() {
           :disabled="!canSubmit"
           @click="applyChanges"
         >
-          {{ isSubmitting ? 'Applying...' : `Apply to ${selectedCount} songs` }}
+          {{
+            isSubmitting
+              ? 'Applying...'
+              : `Apply to ${selectedCount} ${selectedCount === 1 ? 'song' : 'songs'}`
+          }}
         </button>
       </div>
     </div>
@@ -224,66 +237,80 @@ function applyChanges() {
 
 <style scoped>
 .bulk-edit-modal h3 {
-  margin-top: 0;
-  margin-bottom: 0.5rem;
+  margin: 0 0 0.25rem;
+  font-size: 1.15rem;
+  padding-right: 2rem;
 }
 
 .selected-count {
-  margin-top: 0;
-  margin-bottom: 1rem;
+  margin: 0 0 1.25rem;
+  font-size: 0.875rem;
   color: var(--color-text-light);
 }
 
-.form-group {
-  margin-bottom: 1rem;
-}
-
 .section-toggle {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  font-size: 0.875rem;
   font-weight: 600;
+  color: var(--color-heading);
+  cursor: pointer;
+}
+
+.section-toggle input,
+.mode-option input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--color-primary);
 }
 
 .mode-options {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 0.6rem 1.1rem;
   margin-top: 0.5rem;
 }
 
 .mode-option {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  font-size: 0.875rem;
+  color: var(--color-text);
+  cursor: pointer;
 }
 
 .chip-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+  gap: 0.45rem;
+  margin-top: 0.6rem;
 }
 
 .chip {
-  padding: 0.45rem 0.9rem;
-  background: var(--color-secondary);
-  border: 2px solid transparent;
-  border-radius: 20px;
-  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
   color: var(--color-text);
+  font-size: 0.85rem;
+  font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .chip:hover:not(:disabled) {
-  background: var(--color-secondary-hover);
+  background-color: var(--color-background-subtle);
 }
 
 .chip.selected {
-  background: var(--color-primary);
-  color: var(--color-text-inverted);
-  border-color: var(--color-primary-hover);
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
 }
 
 .chip:disabled {
@@ -291,42 +318,18 @@ function applyChanges() {
   cursor: not-allowed;
 }
 
+.chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
-  margin-top: 1.5rem;
-}
-
-.btn {
-  padding: 0.5rem 1rem;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.9rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.btn-primary {
-  background: var(--color-primary);
-  color: var(--color-text-inverted);
-}
-
-.btn-primary:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-}
-
-.btn-secondary {
-  background: var(--color-secondary);
-  color: var(--color-text);
-}
-
-.btn-secondary:hover:not(:disabled) {
-  background: var(--color-secondary-hover);
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
 }
 </style>

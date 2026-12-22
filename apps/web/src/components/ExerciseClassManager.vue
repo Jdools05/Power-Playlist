@@ -1,26 +1,23 @@
 <!--
   ExerciseClassManager.vue
-  
-  Component for creating, editing, and deleting exercise classes.
+
+  Create, edit, and delete exercise classes for categorizing songs.
 -->
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useClassesStore } from '../stores';
 import type { ExerciseClass } from '../types';
 import { LIMITS } from '../constants';
+import AppIcon from './AppIcon.vue';
 
 const classesStore = useClassesStore();
 
-// Form state
 const showForm = ref(false);
 const editingClass = ref<ExerciseClass | null>(null);
 const className = ref('');
 const classDescription = ref('');
 const isSubmitting = ref(false);
 
-/**
- * Show the form for adding a new class.
- */
 function showAddForm() {
   editingClass.value = null;
   className.value = '';
@@ -28,9 +25,6 @@ function showAddForm() {
   showForm.value = true;
 }
 
-/**
- * Show the form for editing an existing class.
- */
 function showEditForm(exerciseClass: ExerciseClass) {
   editingClass.value = exerciseClass;
   className.value = exerciseClass.name;
@@ -38,9 +32,6 @@ function showEditForm(exerciseClass: ExerciseClass) {
   showForm.value = true;
 }
 
-/**
- * Cancel form and reset state.
- */
 function cancelForm() {
   showForm.value = false;
   editingClass.value = null;
@@ -48,9 +39,6 @@ function cancelForm() {
   classDescription.value = '';
 }
 
-/**
- * Handle form submission.
- */
 async function handleSubmit() {
   if (!className.value.trim()) {
     alert('Please enter a class name');
@@ -80,15 +68,11 @@ async function handleSubmit() {
   }
 }
 
-/**
- * Delete a class.
- */
 async function handleDelete(exerciseClass: ExerciseClass) {
   if (!exerciseClass.id) return;
 
   const confirmed = confirm(
-    `Are you sure you want to delete the class "${exerciseClass.name}"?\n\n` +
-    'This will remove it from all songs that use it.'
+    `Delete class "${exerciseClass.name}"?\n\nThis will remove it from all songs that use it.`
   );
 
   if (confirmed) {
@@ -103,86 +87,92 @@ async function handleDelete(exerciseClass: ExerciseClass) {
 </script>
 
 <template>
-  <div class="class-manager">
-    <div class="header">
-      <h2>Manage Exercise Classes</h2>
-      <p class="limit-info">{{ classesStore.classes.length }} / {{ LIMITS.MAX_EXERCISE_CLASSES }} classes</p>
+  <div class="page-shell class-manager">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Exercise classes</h1>
+        <p class="page-subtitle mono">
+          {{ classesStore.classes.length }} / {{ LIMITS.MAX_EXERCISE_CLASSES }} classes
+        </p>
+      </div>
+      <button
+        v-if="!showForm"
+        type="button"
+        class="btn btn-primary"
+        :disabled="classesStore.classes.length >= LIMITS.MAX_EXERCISE_CLASSES"
+        @click="showAddForm"
+      >
+        <AppIcon name="plus" :size="16" />
+        <span>New class</span>
+      </button>
     </div>
 
-    <!-- Class List -->
     <div v-if="!showForm">
-      <div class="action-bar">
-        <button 
-          class="btn btn-primary" 
-          @click="showAddForm"
-          :disabled="classesStore.classes.length >= LIMITS.MAX_EXERCISE_CLASSES"
-        >
-          + New Exercise Class
-        </button>
+      <div v-if="classesStore.classes.length === 0" class="state-message">
+        <p>No exercise classes created yet. Classes group songs by workout format.</p>
       </div>
 
-      <div v-if="classesStore.classes.length === 0" class="empty-state">
-        <p>No exercise classes created yet.</p>
-        <p class="hint">Exercise classes help you categorize songs by workout type.</p>
-      </div>
-
-      <div v-else class="class-list">
+      <div v-else class="item-list" role="list">
         <div
           v-for="exerciseClass in classesStore.classes"
           :key="exerciseClass.id"
-          class="class-item"
+          class="item-row"
+          role="listitem"
         >
           <div class="class-display">
-            <div>
-              <div class="class-name">{{ exerciseClass.name }}</div>
-              <div v-if="exerciseClass.description" class="class-description">
-                {{ exerciseClass.description }}
-              </div>
+            <div class="class-name">{{ exerciseClass.name }}</div>
+            <div v-if="exerciseClass.description" class="class-description">
+              {{ exerciseClass.description }}
             </div>
           </div>
-          <div class="class-actions">
+          <div class="item-actions">
             <button
+              type="button"
               class="btn-icon"
               title="Edit class"
+              aria-label="Edit class"
               @click="showEditForm(exerciseClass)"
             >
-              ✏️
+              <AppIcon name="edit" :size="16" />
             </button>
             <button
+              type="button"
               class="btn-icon btn-danger"
               title="Delete class"
+              aria-label="Delete class"
               @click="handleDelete(exerciseClass)"
             >
-              🗑️
+              <AppIcon name="trash" :size="16" />
             </button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Class Form -->
-    <div v-else class="class-form">
-      <h3>{{ editingClass ? 'Edit Exercise Class' : 'New Exercise Class' }}</h3>
+    <div v-else class="form-card">
+      <h2 class="form-title">{{ editingClass ? 'Edit class' : 'New exercise class' }}</h2>
 
       <form @submit.prevent="handleSubmit">
-        <div class="form-group">
-          <label for="class-name">Class Name *</label>
+        <div class="form-field">
+          <label class="form-label" for="class-name">Class name *</label>
           <input
             id="class-name"
             v-model="className"
             type="text"
-            placeholder="e.g., Zumba, HIIT, Yoga"
+            class="form-input"
+            placeholder="Zumba, HIIT, Yoga"
             required
             :disabled="isSubmitting"
           />
         </div>
 
-        <div class="form-group">
-          <label for="class-description">Description</label>
+        <div class="form-field">
+          <label class="form-label" for="class-description">Description</label>
           <textarea
             id="class-description"
             v-model="classDescription"
-            placeholder="Optional description of this class type"
+            class="form-textarea"
+            placeholder="Optional description of this workout format"
             rows="3"
             :disabled="isSubmitting"
           />
@@ -192,17 +182,13 @@ async function handleDelete(exerciseClass: ExerciseClass) {
           <button
             type="button"
             class="btn btn-secondary"
-            @click="cancelForm"
             :disabled="isSubmitting"
+            @click="cancelForm"
           >
             Cancel
           </button>
-          <button
-            type="submit"
-            class="btn btn-primary"
-            :disabled="isSubmitting"
-          >
-            {{ isSubmitting ? 'Saving...' : (editingClass ? 'Save Changes' : 'Create Class') }}
+          <button type="submit" class="btn btn-primary" :disabled="isSubmitting">
+            {{ isSubmitting ? 'Saving...' : editingClass ? 'Save changes' : 'Create class' }}
           </button>
         </div>
       </form>
@@ -212,202 +198,78 @@ async function handleDelete(exerciseClass: ExerciseClass) {
 
 <style scoped>
 .class-manager {
-  padding: 0 1rem;
-  max-width: 800px;
-  margin: 0 auto;
+  max-width: 720px;
 }
 
-.header {
-  margin-bottom: 1.5rem;
+.item-list {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
 }
 
-.header h2 {
-  margin: 0 0 0.5rem;
-  color: var(--color-heading);
-}
-
-.limit-info {
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--color-text-light);
-}
-
-.action-bar {
-  margin-bottom: 1rem;
-}
-
-.empty-state {
-  text-align: center;
-  padding: 3rem;
-  color: var(--color-text-light);
-}
-
-.empty-state p {
-  margin: 0.5rem 0;
-}
-
-.hint {
-  font-size: 0.9rem;
-  color: var(--color-text-light);
-}
-
-.class-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.class-item {
+.item-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.75rem 1rem;
-  background: var(--color-background-soft);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  transition: box-shadow 0.2s;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.class-item:hover {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+.item-row:last-child {
+  border-bottom: none;
 }
 
 .class-display {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
   flex: 1;
   min-width: 0;
 }
 
 .class-name {
-  font-weight: 500;
+  font-size: 0.9375rem;
+  font-weight: 600;
   color: var(--color-heading);
-  font-size: 1rem;
 }
 
 .class-description {
-  font-size: 0.85rem;
+  margin-top: 0.15rem;
+  font-size: 0.8125rem;
   color: var(--color-text-light);
-  margin-top: 0.25rem;
 }
 
-.class-actions {
+.item-actions {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.15rem;
+  flex-shrink: 0;
 }
 
-.btn-icon {
-  background: none;
-  border: none;
-  font-size: 1.2rem;
-  cursor: pointer;
-  padding: 0.5rem;
-  border-radius: 4px;
-  transition: background-color 0.2s;
-  color: var(--color-text); /* Ensure icon color adapts */
-}
-
-.btn-icon:hover {
-  background: var(--color-background-mute);
-}
-
-.btn-icon.btn-danger:hover {
-  background: var(--color-primary-soft);
-}
-
-/* Class Form */
-.class-form {
-  background: var(--color-background-soft);
+.form-card {
   padding: 1.5rem;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.class-form h3 {
-  margin: 0 0 1.5rem;
-  color: var(--color-heading);
-}
-
-.form-group {
-  margin-bottom: 1.5rem;
-}
-
-label {
-  display: block;
-  margin-bottom: 0.5rem;
-  font-weight: 500;
-  color: var(--color-text);
-}
-
-input,
-textarea {
-  width: 100%;
-  padding: 0.75rem;
+  background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 6px;
-  font-size: 1rem;
-  font-family: inherit;
-  background: var(--color-background);
-  color: var(--color-text);
-  transition: border-color 0.2s, box-shadow 0.2s;
-  box-sizing: border-box;
+  border-radius: var(--radius-md);
 }
 
-input:focus,
-textarea:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-soft);
+.form-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--color-border);
 }
 
-input:disabled,
-textarea:disabled {
-  background: var(--color-background-mute);
-  cursor: not-allowed;
-}
-
-textarea {
+.form-textarea {
   resize: vertical;
+  min-height: 80px;
 }
 
 .form-actions {
   display: flex;
-  gap: 0.75rem;
   justify-content: flex-end;
+  gap: 0.5rem;
   margin-top: 1.5rem;
-}
-
-.btn {
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 6px;
-  font-size: 1rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.btn-primary {
-  background: var(--color-primary);
-  color: var(--color-text-inverted);
-}
-
-.btn-primary:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-}
-
-.btn-secondary {
-  background: var(--color-secondary);
-  color: var(--color-text);
-}
-
-.btn-secondary:hover:not(:disabled) {
-  background: var(--color-secondary-hover);
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
 }
 </style>

@@ -1,13 +1,14 @@
 <!--
   SongFilter.vue
 
-  A reusable component for filtering a list of songs based on various criteria.
+  Reusable search and filter bar for song lists.
 -->
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { useTagsStore, useClassesStore } from '../stores';
 import type { Song } from 'shared';
 import Modal from './Modal.vue';
+import AppIcon from './AppIcon.vue';
 
 const props = defineProps<{
   songs: Song[];
@@ -20,7 +21,6 @@ const emit = defineEmits<{
 const tagsStore = useTagsStore();
 const classesStore = useClassesStore();
 
-// Filter state
 const searchQuery = ref('');
 const selectedTags = ref<number[]>([]);
 const selectedClasses = ref<number[]>([]);
@@ -31,16 +31,15 @@ const maxMinutes = ref<number | null>(null);
 const maxSeconds = ref<number | null>(null);
 const showAdvanced = ref(false);
 
-// Modal state
 const showTagsModal = ref(false);
 const showClassesModal = ref(false);
 const tempSelectedTags = ref<number[]>([]);
 const tempSelectedClasses = ref<number[]>([]);
 
 const weightCategories = [
-  { value: 'any', label: 'No Filtering' },
-  { value: 'any_weights', label: 'Any Weights' },
-  { value: 'none', label: 'No Weights' },
+  { value: 'any', label: 'Any' },
+  { value: 'any_weights', label: 'Uses weights' },
+  { value: 'none', label: 'No weights' },
   { value: 'light', label: 'Light' },
   { value: 'normal', label: 'Normal' },
   { value: 'heavy', label: 'Heavy' },
@@ -63,53 +62,56 @@ const filteredSongs = computed(() => {
   let songsToFilter = [...props.songs];
 
   if (searchQuery.value) {
-    songsToFilter = songsToFilter.filter(song =>
-      song.name.toLowerCase().includes(searchQuery.value.toLowerCase())
+    const query = searchQuery.value.toLowerCase();
+    songsToFilter = songsToFilter.filter((song) =>
+      song.name.toLowerCase().includes(query)
     );
   }
 
-  // Advanced filters
   if (showAdvanced.value) {
     if (selectedTags.value.length > 0) {
-      songsToFilter = songsToFilter.filter(song =>
-        selectedTags.value.every(tagId => song.tagIds.includes(tagId))
+      songsToFilter = songsToFilter.filter((song) =>
+        selectedTags.value.every((tagId) => song.tagIds.includes(tagId))
       );
     }
 
     if (selectedClasses.value.length > 0) {
-      songsToFilter = songsToFilter.filter(song =>
-        selectedClasses.value.every(classId => song.classIds.includes(classId))
+      songsToFilter = songsToFilter.filter((song) =>
+        selectedClasses.value.every((classId) => song.classIds.includes(classId))
       );
     }
 
     if (selectedWeight.value !== 'any') {
       if (selectedWeight.value === 'none') {
-        songsToFilter = songsToFilter.filter(song => !song.usesWeights);
+        songsToFilter = songsToFilter.filter((song) => !song.usesWeights);
       } else if (selectedWeight.value === 'any_weights') {
-        songsToFilter = songsToFilter.filter(song => song.usesWeights);
+        songsToFilter = songsToFilter.filter((song) => song.usesWeights);
       } else {
         songsToFilter = songsToFilter.filter(
-          song => song.weightCategory === selectedWeight.value
+          (song) => song.weightCategory === selectedWeight.value
         );
       }
     }
 
     if (minDuration.value > 0) {
-      songsToFilter = songsToFilter.filter(song => song.durationSeconds >= minDuration.value);
+      songsToFilter = songsToFilter.filter(
+        (song) => song.durationSeconds >= minDuration.value
+      );
     }
 
     if (maxDuration.value !== null) {
-      songsToFilter = songsToFilter.filter(song => song.durationSeconds <= maxDuration.value!);
+      songsToFilter = songsToFilter.filter(
+        (song) => song.durationSeconds <= maxDuration.value!
+      );
     }
   }
 
   return songsToFilter;
 });
 
-
 watch(
   filteredSongs,
-  newFilteredSongs => {
+  (newFilteredSongs) => {
     emit('update:filteredSongs', newFilteredSongs);
   },
   { immediate: true }
@@ -157,306 +159,324 @@ function resetAdvancedFilters() {
 </script>
 
 <template>
-  <div class="filter-container">
-    <div class="main-filter">
-      <div class="filter-group">
+  <div class="filter-bar">
+    <div class="search-row">
+      <div class="search-input-wrap">
+        <AppIcon name="search" :size="16" class="search-icon" />
         <input
-          type="text"
           v-model="searchQuery"
-          placeholder="Search by title..."
-          class="form-input"
+          type="text"
+          placeholder="Filter by song title..."
+          class="form-input search-input"
+          aria-label="Filter by song title"
         />
+        <button
+          v-if="searchQuery"
+          type="button"
+          class="btn-icon clear-search"
+          aria-label="Clear search"
+          @click="searchQuery = ''"
+        >
+          <AppIcon name="x" :size="14" />
+        </button>
       </div>
+
+      <button
+        type="button"
+        class="btn btn-secondary filter-toggle"
+        :class="{ active: showAdvanced || advancedFilterCount > 0 }"
+        :aria-expanded="showAdvanced"
+        @click="showAdvanced = !showAdvanced"
+      >
+        <span>Filters</span>
+        <span v-if="advancedFilterCount > 0" class="filter-count tabular">
+          {{ advancedFilterCount }}
+        </span>
+        <AppIcon
+          name="chevron-down"
+          :size="15"
+          class="toggle-arrow"
+          :class="{ rotated: showAdvanced }"
+        />
+      </button>
     </div>
 
-    <div @click="showAdvanced = !showAdvanced" class="advanced-toggle">
-      <h3>
-        Advanced
-        <span v-if="advancedFilterCount > 0"> ({{ advancedFilterCount }})</span>
-      </h3>
-      <span class="advanced-arrow" :class="{ 'rotated': showAdvanced }">▼</span>
-    </div>
-
-    <div v-if="showAdvanced" class="advanced-filters">
-      <div class="song-filter">
-        <div class="filter-group full-width">
-          <div class="duration-row">
-            <div class="filter-group duration-container">
-              <label>Min Duration</label>
-              <div class="duration-group">
-                <input type="number" v-model.number="minMinutes" placeholder="minutes" class="form-input" min="0" />
-                <input type="number" v-model.number="minSeconds" placeholder="seconds" class="form-input" min="0" max="59" />
-              </div>
-            </div>
-            <div class="filter-group duration-container">
-              <label>Max Duration</label>
-              <div class="duration-group">
-                <input type="number" v-model.number="maxMinutes" placeholder="minutes" class="form-input" min="0" />
-                <input type="number" v-model.number="maxSeconds" placeholder="seconds" class="form-input" min="0" max="59" />
-              </div>
-            </div>
+    <div v-if="showAdvanced" class="advanced-panel">
+      <div class="filter-grid">
+        <div class="filter-group">
+          <label class="filter-label">Min duration</label>
+          <div class="duration-pair">
+            <input
+              v-model.number="minMinutes"
+              type="number"
+              min="0"
+              placeholder="min"
+              class="form-input mono"
+            />
+            <input
+              v-model.number="minSeconds"
+              type="number"
+              min="0"
+              max="59"
+              placeholder="sec"
+              class="form-input mono"
+            />
           </div>
         </div>
+
         <div class="filter-group">
-          <label>Weights</label>
-          <select v-model="selectedWeight" class="form-select">
+          <label class="filter-label">Max duration</label>
+          <div class="duration-pair">
+            <input
+              v-model.number="maxMinutes"
+              type="number"
+              min="0"
+              placeholder="min"
+              class="form-input mono"
+            />
+            <input
+              v-model.number="maxSeconds"
+              type="number"
+              min="0"
+              max="59"
+              placeholder="sec"
+              class="form-input mono"
+            />
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-label" for="weight-filter">Weights</label>
+          <select id="weight-filter" v-model="selectedWeight" class="form-select">
             <option v-for="cat in weightCategories" :key="cat.value" :value="cat.value">
               {{ cat.label }}
             </option>
           </select>
         </div>
+
         <div class="filter-group">
-          <label>Tags</label>
-          <button @click="openTagsModal" class="btn filter-btn">
-            Select Tags {{ selectedTags.length > 0 ? `(${selectedTags.length})` : '' }}
+          <label class="filter-label">Tags</label>
+          <button type="button" class="form-input filter-select-btn" @click="openTagsModal">
+            <span>
+              {{ selectedTags.length > 0 ? `${selectedTags.length} selected` : 'Any tag' }}
+            </span>
           </button>
         </div>
+
         <div class="filter-group">
-          <label>Classes</label>
-          <button @click="openClassesModal" class="btn filter-btn">
-            Select Classes {{ selectedClasses.length > 0 ? `(${selectedClasses.length})` : '' }}
+          <label class="filter-label">Classes</label>
+          <button type="button" class="form-input filter-select-btn" @click="openClassesModal">
+            <span>
+              {{ selectedClasses.length > 0 ? `${selectedClasses.length} selected` : 'Any class' }}
+            </span>
           </button>
         </div>
       </div>
-      <div class="filter-footer">
-        <button v-if="advancedFilterCount > 0" @click="resetAdvancedFilters" class="btn-link">
-          Reset Advanced Filters
+
+      <div v-if="advancedFilterCount > 0" class="filter-footer">
+        <button type="button" class="btn btn-ghost btn-small" @click="resetAdvancedFilters">
+          Reset filters
         </button>
       </div>
     </div>
 
-
-    <!-- Tags Modal -->
     <Modal :show="showTagsModal" @close="showTagsModal = false">
-      <h3 class="modal-header">Filter by Tags</h3>
-      <div class="checklist">
+      <h3 class="modal-header">Filter by tags</h3>
+      <div v-if="tagsStore.tags.length === 0" class="modal-empty">
+        No tags created yet.
+      </div>
+      <div v-else class="checklist">
         <label v-for="tag in tagsStore.tags" :key="tag.id" class="checklist-item">
-          <input type="checkbox" :value="tag.id" v-model="tempSelectedTags" />
+          <input v-model="tempSelectedTags" type="checkbox" :value="tag.id" />
           <span class="tag-pill" :style="{ backgroundColor: tag.color }">{{ tag.name }}</span>
         </label>
       </div>
       <div class="modal-actions">
-        <button @click="showTagsModal = false" class="btn btn-secondary">Cancel</button>
-        <button @click="applyTags" class="btn btn-primary">Apply</button>
+        <button type="button" class="btn btn-secondary" @click="showTagsModal = false">
+          Cancel
+        </button>
+        <button type="button" class="btn btn-primary" @click="applyTags">Apply</button>
       </div>
     </Modal>
 
-    <!-- Classes Modal -->
     <Modal :show="showClassesModal" @close="showClassesModal = false">
-      <h3 class="modal-header">Filter by Classes</h3>
-      <div class="checklist">
+      <h3 class="modal-header">Filter by classes</h3>
+      <div v-if="classesStore.classes.length === 0" class="modal-empty">
+        No exercise classes created yet.
+      </div>
+      <div v-else class="checklist">
         <label v-for="cls in classesStore.classes" :key="cls.id" class="checklist-item">
-          <input type="checkbox" :value="cls.id" v-model="tempSelectedClasses" />
+          <input v-model="tempSelectedClasses" type="checkbox" :value="cls.id" />
           <span>{{ cls.name }}</span>
         </label>
       </div>
       <div class="modal-actions">
-        <button @click="showClassesModal = false" class="btn btn-secondary">Cancel</button>
-        <button @click="applyClasses" class="btn btn-primary">Apply</button>
+        <button type="button" class="btn btn-secondary" @click="showClassesModal = false">
+          Cancel
+        </button>
+        <button type="button" class="btn btn-primary" @click="applyClasses">Apply</button>
       </div>
     </Modal>
   </div>
 </template>
 
 <style scoped>
-.filter-container {
-  background: var(--color-background-soft);
-  padding: 1rem;
-  border-radius: 8px;
-  margin-bottom: 1.5rem;
+.filter-bar {
+  margin-bottom: 1rem;
 }
 
-.main-filter {
+.search-row {
   display: flex;
-  gap: 1rem;
   align-items: center;
+  gap: 0.5rem;
 }
 
-.main-filter .filter-group {
+.search-input-wrap {
+  position: relative;
   flex: 1;
   min-width: 0;
 }
 
-.advanced-toggle {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  cursor: pointer;
-  margin-top: 1rem;
+.search-icon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-muted);
+  pointer-events: none;
 }
 
-.advanced-toggle h3 {
-  color: var(--color-heading);
-  margin: 0;
-  font-size: 1.1rem;
+.search-input {
+  padding-left: 2.3rem;
+  padding-right: 2.2rem;
 }
 
-.advanced-arrow {
-  transition: transform 0.2s;
-  display: inline-block;
-  color: var(--color-heading);
+.clear-search {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
 }
 
-.advanced-arrow.rotated {
+.filter-toggle.active {
+  border-color: var(--color-primary-border);
+  color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+.filter-count {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.toggle-arrow {
+  transition: transform 0.15s ease;
+}
+
+.toggle-arrow.rotated {
   transform: rotate(180deg);
 }
 
-.advanced-filters {
-  margin-top: 1rem;
-  border-top: 1px solid var(--color-border);
-  padding-top: 1rem;
+.advanced-panel {
+  margin-top: 0.75rem;
+  padding: 1rem;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
-.song-filter {
-  display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
-  align-items: flex-end;
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 0.85rem;
 }
 
 .filter-group {
-  flex: 1;
-  min-width: 150px;
+  min-width: 0;
 }
 
-.filter-group.full-width {
-  flex-basis: 100%;
-}
-
-.duration-row {
-  display: flex;
-  gap: 1rem;
-  width: 100%;
-}
-
-.filter-group label {
+.filter-label {
   display: block;
-  font-size: 0.8rem;
-  font-weight: 500;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
   color: var(--color-text-light);
 }
 
-.duration-container {
-  min-width: 120px;
+.duration-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
 }
 
-.duration-group {
-  display: flex;
-  gap: 0.5rem;
-}
-.duration-group input {
-  width: 50%;
-}
-
-.form-input,
-.form-select,
-.filter-btn {
-  width: 100%;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background-color: var(--color-background);
-  color: var(--color-text);
-  font-size: 0.9rem;
+.filter-select-btn {
   text-align: left;
-  box-sizing: border-box; /* Added for consistent sizing */
-}
-
-.filter-btn {
   cursor: pointer;
 }
 
-.filter-btn:hover {
-  background-color: var(--color-background-mute);
+.filter-select-btn:hover {
+  background-color: var(--color-background-subtle);
 }
 
 .filter-footer {
   display: flex;
   justify-content: flex-end;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 1rem;
-  min-height: 24px;
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--color-border);
 }
 
-.btn-link {
-  background: none;
-  border: none;
-  color: var(--color-primary);
-  cursor: pointer;
-  font-size: 0.85rem;
-}
-.btn-link:hover {
-  text-decoration: underline;
-}
-
-/* Modal styles */
 .modal-header {
-  margin-top: 0;
-  margin-bottom: 1.5rem;
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+  padding-right: 2rem;
 }
+
+.modal-empty {
+  padding: 1rem 0;
+  color: var(--color-text-light);
+  font-size: 0.875rem;
+}
+
 .checklist {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
   max-height: 50vh;
   overflow-y: auto;
-  padding: 0.5rem;
-  background-color: var(--color-background-soft);
-  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 1rem;
 }
+
 .checklist-item {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem;
-  border-radius: 4px;
+  gap: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color 0.15s ease;
 }
+
+.checklist-item:last-child {
+  border-bottom: none;
+}
+
 .checklist-item:hover {
-  background-color: var(--color-background-mute);
+  background-color: var(--color-background-subtle);
 }
+
 .checklist-item input {
   width: 16px;
   height: 16px;
+  accent-color: var(--color-primary);
 }
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
-}
-.tag-pill {
-  padding: 0.25rem 0.6rem;
-  border-radius: 12px;
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: var(--color-text-inverted);
-}
-.btn {
-  padding: 0.5rem 1rem;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.9rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s;
-  white-space: nowrap;
-}
-.btn-primary {
-  background: var(--color-primary);
-  color: var(--color-text-inverted);
-}
-.btn-primary:hover {
-  background: var(--color-primary-hover);
-}
-.btn-secondary {
-  background: var(--color-secondary);
-  color: var(--color-text);
-}
-.btn-secondary:hover {
-  background: var(--color-secondary-hover);
 }
 </style>

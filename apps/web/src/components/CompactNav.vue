@@ -1,375 +1,344 @@
 <!--
   CompactNav.vue
-  
-  Compact navigation bar for secondary pages.
-  Shows minimal navigation with back button.
+
+  Persistent navigation bar: sticky top bar on desktop,
+  fixed bottom tab bar on mobile screens.
 -->
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import { useSongsStore, usePlaylistsStore, useAuthStore } from '../stores';
+import { storeToRefs } from 'pinia';
+import {
+  useSongsStore,
+  usePlaylistsStore,
+  useAuthStore,
+  useThemeStore,
+  useNotificationsStore,
+} from '../stores';
+import AppIcon from './AppIcon.vue';
 
 const emit = defineEmits<{
   (e: 'navigate', view: 'playlists' | 'songs' | 'tags' | 'classes' | 'settings'): void;
 }>();
 
+defineProps<{
+  currentSection?: 'playlists' | 'songs' | 'tags' | 'classes' | 'settings';
+}>();
+
 const songsStore = useSongsStore();
 const playlistsStore = usePlaylistsStore();
 const authStore = useAuthStore();
+const themeStore = useThemeStore();
+const notificationsStore = useNotificationsStore();
+const { isDarkMode } = storeToRefs(themeStore);
 
-defineProps<{
-  currentSection?: 'playlists' | 'songs' | 'tags' | 'classes' | 'settings';
-  title?: string;
-}>();
+async function toggleTheme() {
+  const nextValue = !isDarkMode.value;
+  await themeStore.setDarkMode(nextValue);
 
-const isExpanded = ref(false);
-
-function toggleExpanded() {
-  isExpanded.value = !isExpanded.value;
-}
-
-watch(isExpanded, (expanded) => {
-  if (expanded) {
-    document.body.classList.add('nav-expanded');
-  } else {
-    document.body.classList.remove('nav-expanded');
+  if (!authStore.isAuthenticated) {
+    return;
   }
-});
+
+  try {
+    await authStore.updateDarkModePreference(nextValue);
+  } catch (error) {
+    console.error('Failed to sync dark mode preference:', error);
+    notificationsStore.showNotification(
+      'Theme saved locally, failed to sync to your account.',
+      'error'
+    );
+  }
+}
 </script>
 
 <template>
-  <header class="compact-nav" :class="{ 'is-expanded': isExpanded }">
-    <button class="collapse-toggle" @click="toggleExpanded" aria-label="Toggle navigation">
-      <span class="toggle-text">
-        <span class="toggle-label">{{ title || '🎵 Power Playlist' }}</span>
-        <span class="toggle-nav-hint">• Navigation</span>
-      </span>
-      <span class="toggle-icon">{{ isExpanded ? '▼' : '▲' }}</span>
-    </button>
-    
-    <div class="nav-content" :class="{ 'is-collapsed': !isExpanded }">
-      <div class="nav-left">
-        <h2>{{ title || '🎵 Power Playlist' }}</h2>
-      </div>
+  <header class="site-header">
+    <div class="header-inner">
+      <button
+        type="button"
+        class="brand"
+        @click="emit('navigate', 'playlists')"
+        aria-label="Power Playlist home"
+      >
+        <span class="brand-mark">
+          <AppIcon name="brand" :size="18" />
+        </span>
+        <span class="brand-name">Power Playlist</span>
+      </button>
 
-      <nav class="nav-center">
+      <nav class="desktop-nav" aria-label="Primary navigation">
         <button
-          class="nav-link"
+          type="button"
+          class="nav-item"
           :class="{ active: currentSection === 'playlists' }"
           @click="emit('navigate', 'playlists')"
-          title="Playlists"
         >
-          📋 <span class="nav-label">Playlists</span> <span class="badge">{{ playlistsStore.playlists.length }}</span>
+          <span>Playlists</span>
+          <span class="nav-count tabular">{{ playlistsStore.playlists.length }}</span>
         </button>
         <button
-          class="nav-link"
+          type="button"
+          class="nav-item"
           :class="{ active: currentSection === 'songs' }"
           @click="emit('navigate', 'songs')"
-          title="Song Library"
         >
-          🎵 <span class="nav-label">Songs</span> <span class="badge">{{ songsStore.songs.length }}</span>
+          <span>Songs</span>
+          <span class="nav-count tabular">{{ songsStore.songs.length }}</span>
         </button>
         <button
-          class="nav-link"
+          type="button"
+          class="nav-item"
           :class="{ active: currentSection === 'tags' }"
           @click="emit('navigate', 'tags')"
-          title="Tags"
         >
-          🏷️ <span class="nav-label">Tags</span>
+          <span>Tags</span>
         </button>
         <button
-          class="nav-link"
+          type="button"
+          class="nav-item"
           :class="{ active: currentSection === 'classes' }"
           @click="emit('navigate', 'classes')"
-          title="Exercise Classes"
         >
-          💪 <span class="nav-label">Classes</span>
+          <span>Classes</span>
         </button>
       </nav>
 
-      <div class="nav-right">
-        <div v-if="authStore.isAuthenticated && authStore.user" class="user-info">
-          <img v-if="authStore.user.avatarUrl" :src="authStore.user.avatarUrl" alt="User avatar" class="avatar">
-          <span>{{ authStore.user.name }}</span>
-        </div>
+      <div class="header-actions">
         <button
-          class="nav-link"
+          type="button"
+          class="btn-icon theme-toggle"
+          @click="toggleTheme"
+          :aria-label="isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'"
+          :title="isDarkMode ? 'Light mode' : 'Dark mode'"
+        >
+          <AppIcon :name="isDarkMode ? 'sun' : 'moon'" :size="18" />
+        </button>
+
+        <button
+          type="button"
+          class="nav-item settings-btn"
           :class="{ active: currentSection === 'settings' }"
           @click="emit('navigate', 'settings')"
           title="Settings"
         >
-          ⚙️ <span class="nav-label">Settings</span>
+          <img
+            v-if="authStore.isAuthenticated && authStore.user?.avatarUrl"
+            :src="authStore.user.avatarUrl"
+            :alt="authStore.user.name || 'User avatar'"
+            class="avatar"
+          />
+          <AppIcon v-else name="settings" :size="17" />
+          <span class="settings-label">Settings</span>
         </button>
       </div>
     </div>
   </header>
+
+  <nav class="mobile-nav" aria-label="Primary navigation">
+    <button
+      type="button"
+      class="mobile-tab"
+      :class="{ active: currentSection === 'playlists' }"
+      @click="emit('navigate', 'playlists')"
+    >
+      <AppIcon name="playlists" :size="20" />
+      <span>Playlists</span>
+    </button>
+    <button
+      type="button"
+      class="mobile-tab"
+      :class="{ active: currentSection === 'songs' }"
+      @click="emit('navigate', 'songs')"
+    >
+      <AppIcon name="music" :size="20" />
+      <span>Songs</span>
+    </button>
+    <button
+      type="button"
+      class="mobile-tab"
+      :class="{ active: currentSection === 'tags' }"
+      @click="emit('navigate', 'tags')"
+    >
+      <AppIcon name="tag" :size="20" />
+      <span>Tags</span>
+    </button>
+    <button
+      type="button"
+      class="mobile-tab"
+      :class="{ active: currentSection === 'classes' }"
+      @click="emit('navigate', 'classes')"
+    >
+      <AppIcon name="classes" :size="20" />
+      <span>Classes</span>
+    </button>
+    <button
+      type="button"
+      class="mobile-tab"
+      :class="{ active: currentSection === 'settings' }"
+      @click="emit('navigate', 'settings')"
+    >
+      <AppIcon name="settings" :size="20" />
+      <span>Settings</span>
+    </button>
+  </nav>
 </template>
 
 <style scoped>
-.compact-nav {
-  background: var(--color-background);
-  border-bottom: 2px solid var(--color-border);
-  padding: 0.5rem 0;
-  margin-bottom: 0.5rem;
-  position: relative;
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
 }
 
-.collapse-toggle {
-  display: none;
-}
-
-.nav-content {
+.header-inner {
+  max-width: var(--content-max);
+  height: var(--nav-height);
+  margin: 0 auto;
+  padding: 0 1.25rem;
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.brand {
+  display: inline-flex;
   align-items: center;
-  margin: 0;
-  padding: 0 1rem;
-  position: relative;
-}
-
-.nav-left h2 {
-  margin: 0;
-  font-size: 1.25rem;
-  color: var(--color-heading);
-  font-weight: 600;
-  white-space: nowrap; /* Prevent title wrap */
-}
-
-.nav-center {
-  display: flex;
-  justify-content: center;
-  gap: 0.5rem;
-  flex-wrap: nowrap;
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.nav-right {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  white-space: nowrap; /* Prevent user info/buttons from wrapping */
-}
-
-.sync-btn {
-  background-color: var(--color-success);
-  color: var(--color-text-inverted);
-  border-color: var(--color-success);
-}
-
-.sync-btn:hover {
-  background-color: var(--color-success);
-  border-color: var(--color-success);
-}
-
-.user-info {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.9rem;
-}
-
-.avatar {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-}
-
-.nav-link {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.5rem 0.75rem;
+  gap: 0.6rem;
+  padding: 0.25rem 0;
+  border: none;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: var(--color-text);
+  color: var(--color-heading);
   cursor: pointer;
-  transition: all 0.2s;
+  flex-shrink: 0;
 }
 
-.nav-link:hover {
-  background: var(--color-background-soft);
-  border-color: var(--color-border-hover);
-}
-
-.nav-link.active {
-  background: var(--color-primary);
-  color: var(--color-text-inverted);
-  border-color: var(--color-primary-hover);
-}
-
-.nav-link.active .badge {
-  background: rgba(255, 255, 255,.3);
-  color: var(--color-text-inverted);
-}
-
-.badge {
+.brand-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 0.4rem;
-  background: var(--color-secondary);
-  border-radius: 10px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--color-text);
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary);
+  color: #ffffff;
 }
 
-@media (max-width: 1000px) {
-  .compact-nav {
+.brand-name {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.desktop-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.nav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-light);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nav-item:hover {
+  background-color: var(--color-background-subtle);
+  color: var(--color-heading);
+}
+
+.nav-item.active {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.nav-count {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.nav-item.active .nav-count {
+  color: var(--color-primary);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.mobile-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .header-inner {
+    height: 52px;
+    padding: 0 1rem;
+  }
+
+  .desktop-nav,
+  .settings-btn {
+    display: none;
+  }
+
+  .mobile-nav {
     position: fixed;
-    bottom: 0;
     left: 0;
     right: 0;
-    top: auto;
-    margin-bottom: 0;
-    border-bottom: none;
-    border-top: 2px solid var(--color-border);
-    padding: 0;
-    background: var(--color-background);
-    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
-    z-index: 1000;
-    transition: all 0.3s ease;
-  }
-
-  .collapse-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    padding: 0.6rem 1rem;
-    background: var(--color-background-soft);
-    border: none;
-    border-bottom: 1px solid var(--color-border);
-    cursor: pointer;
-    transition: background-color 0.2s;
-    gap: 1rem;
-  }
-
-  .collapse-toggle:hover {
-    background: var(--color-background-mute);
-  }
-
-  .toggle-text {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex: 1;
-    overflow: hidden;
-  }
-
-  .toggle-label {
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--color-heading);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .toggle-nav-hint {
-    font-size: 0.75rem;
-    color: var(--color-text-light);
-    white-space: nowrap;
-  }
-
-  .toggle-icon {
-    font-size: 0.8rem;
-    color: var(--color-text);
-    flex-shrink: 0;
-  }
-
-  .nav-content {
-    flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
-    max-height: 400px;
-    overflow-y: auto;
-    transition: max-height 0.3s ease, opacity 0.3s ease, padding 0.3s ease;
-  }
-
-  .nav-content.is-collapsed {
-    max-height: 0;
-    opacity: 0;
-    padding: 0 1rem;
-    overflow: hidden;
-  }
-
-  .nav-left {
-    display: flex;
-    justify-content: center;
-    width: 100%;
-  }
-
-  .nav-left h2 {
-    font-size: 1rem;
-    margin: 0;
-  }
-
-  .nav-center {
-    position: static;
-    transform: none;
+    bottom: 0;
+    z-index: 50;
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
-    width: 100%;
+    grid-template-columns: repeat(5, 1fr);
+    height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background-color: var(--color-surface);
+    border-top: 1px solid var(--color-border);
   }
 
-  .nav-center .nav-link:nth-child(3),
-  .nav-center .nav-link:nth-child(4) {
-    grid-column: span 1;
-  }
-
-  .nav-right {
+  .mobile-tab {
     display: flex;
-    justify-content: space-between;
+    flex-direction: column;
     align-items: center;
-    gap: 0.5rem;
-    width: 100%;
-  }
-
-  .nav-link {
-    flex-direction: row;
     justify-content: center;
-    padding: 1rem;
-    font-size: 1rem;
-    gap: 0.5rem;
-    min-height: 48px;
-    white-space: nowrap;
+    gap: 0.2rem;
+    padding: 0.35rem 0.15rem;
+    border: none;
+    background: transparent;
+    color: var(--color-text-muted);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 0.15s ease;
   }
 
-  .nav-right .nav-link {
-    flex: 0 0 auto;
-  }
-
-  .nav-label {
-    font-size: 0.9rem;
-  }
-
-  .badge {
-    font-size: 0.75rem;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 0.4rem;
-  }
-
-  .user-info {
-    font-size: 0.85rem;
-    justify-content: center;
-  }
-
-  .user-info span {
-    display: inline;
-  }
-
-  .avatar {
-    width: 24px;
-    height: 24px;
+  .mobile-tab.active {
+    color: var(--color-primary);
+    font-weight: 600;
   }
 }
 </style>

@@ -1,10 +1,18 @@
-
 <script setup lang="ts">
-import { useAuthStore } from '../stores/authStore';
-import { useThemeStore, useSongsStore, usePlaylistsStore, useClassesStore, useTagsStore, useNotificationsStore, useSpotifyStore } from '../stores'; // Import from barrel file
-import { API_BASE_URL } from '../config';
-import { storeToRefs } from 'pinia'; // Import storeToRefs
 import { onMounted } from 'vue';
+import { storeToRefs } from 'pinia';
+import { useAuthStore } from '../stores/authStore';
+import {
+  useThemeStore,
+  useSongsStore,
+  usePlaylistsStore,
+  useClassesStore,
+  useTagsStore,
+  useNotificationsStore,
+  useSpotifyStore,
+} from '../stores';
+import { API_BASE_URL } from '../config';
+import AppIcon from './AppIcon.vue';
 
 const authStore = useAuthStore();
 const themeStore = useThemeStore();
@@ -14,7 +22,7 @@ const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
 const notificationsStore = useNotificationsStore();
 const spotifyStore = useSpotifyStore();
-const { isDarkMode } = storeToRefs(themeStore); // Destructure isDarkMode reactively
+const { isDarkMode } = storeToRefs(themeStore);
 
 function login() {
   window.location.href = `${API_BASE_URL}/auth/google`;
@@ -34,7 +42,7 @@ async function disconnectSpotify() {
   }
 }
 
-onMounted(async () => {
+onMounted(() => {
   console.log('API_BASE_URL:', API_BASE_URL);
 });
 
@@ -53,17 +61,19 @@ async function handleThemeChange() {
     await authStore.updateDarkModePreference(isDarkMode.value);
   } catch (error) {
     console.error('Failed to sync dark mode preference:', error);
-    notificationsStore.showNotification('Dark mode preference was saved locally but failed to sync to your account.', 'error');
+    notificationsStore.showNotification(
+      'Dark mode preference was saved locally but failed to sync to your account.',
+      'error'
+    );
   }
 }
 
 async function handleSync() {
-  console.log('Syncing data to the backend...');
   try {
     if (authStore.isAuthenticated) {
       await playlistsStore.syncWithServer();
     }
-    
+
     const payload = {
       songs: songsStore.songs,
       playlists: [],
@@ -84,9 +94,6 @@ async function handleSync() {
       throw new Error(`HTTP error! status: ${response.status}`);
     }
 
-    const result = await response.json();
-    console.log('Sync successful:', result);
-    
     const fetchResponse = await fetch(`${API_BASE_URL}/data`, {
       headers: {
         'Content-Type': 'application/json',
@@ -100,225 +107,256 @@ async function handleSync() {
       await classesStore.bulkAdd(data.classes);
       await tagsStore.bulkAdd(data.tags);
     }
-    
-    notificationsStore.showNotification('Data synced successfully!', 'success');
+
+    notificationsStore.showNotification('Data synced successfully', 'success');
   } catch (error) {
     console.error('Failed to sync data:', error);
-    notificationsStore.showNotification('Failed to sync data. Please check your connection and authentication.', 'error');
+    notificationsStore.showNotification(
+      'Failed to sync data. Please check your connection and authentication.',
+      'error'
+    );
   }
 }
 </script>
 
 <template>
-  <div class="settings-page">
-
-    <div class="theme-settings setting-section">
-      <h3>Theme</h3>
-      <label class="toggle-switch">
-        <input type="checkbox" v-model="isDarkMode" @change="handleThemeChange">
-        <span class="slider round"></span>
-        <span>Dark Mode</span>
-      </label>
-    </div>
-
-    <div class="setting-section">
-      <h3>Data Sync</h3>
-      <div v-if="authStore.isAuthenticated">
-        <p>Playlists sync automatically on app load with timestamp-based conflict resolution.</p>
-        <p>Use this button to manually sync songs, tags, and classes.</p>
-        <button @click="handleSync" class="btn btn-success">Sync Now</button>
-      </div>
-      <div v-else>
-        <p>Please sign in to enable data sync.</p>
-        <button class="btn btn-success" disabled>Sync Now</button>
-      </div>
-    </div>
-
-    <div class="setting-section" v-if="authStore.isAuthenticated">
-      <h3>Spotify Integration</h3>
-      <div v-if="spotifyStore.isChecking">
-        <p>Checking Spotify connection...</p>
-      </div>
-      <div v-else-if="spotifyStore.isConnected">
-        <p class="spotify-connected">✓ Spotify connected</p>
-        <p>You can now search and import tracks from Spotify when creating songs.</p>
-        <button @click="disconnectSpotify" class="btn btn-secondary">Disconnect Spotify</button>
-      </div>
-      <div v-else>
-        <p>Connect your Spotify account to search and import tracks directly when creating songs.</p>
-        <button @click="connectSpotify" class="btn btn-primary">Connect Spotify</button>
-      </div>
-    </div>
-
-    <div v-if="authStore.isAuthenticated && authStore.user" class="user-profile setting-section">
-      <h3>User Profile</h3>
-      <img v-if="authStore.user.avatarUrl" :src="authStore.user.avatarUrl" alt="User avatar" class="avatar" />
+  <div class="page-shell settings-page">
+    <div class="page-header">
       <div>
-        <p><strong>Name:</strong> {{ authStore.user.name }}</p>
-        <p><strong>Email:</strong> {{ authStore.user.email }}</p>
+        <h1 class="page-title">Settings</h1>
+        <p class="page-subtitle">Appearance, cloud sync, and account connections</p>
       </div>
-      <button @click="logout" class="btn btn-secondary">Logout</button>
     </div>
-    <div v-else class="setting-section">
-      <h3>Authentication</h3>
-      <p>You are not signed in.</p>
-      <button @click="login" class="btn btn-primary">Login with Google</button>
+
+    <div class="settings-list">
+      <section class="setting-row">
+        <div class="setting-meta">
+          <h2>Appearance</h2>
+          <p>Switch between light and dark theme.</p>
+        </div>
+        <label class="toggle-control">
+          <input v-model="isDarkMode" type="checkbox" @change="handleThemeChange" />
+          <span class="toggle-track" aria-hidden="true">
+            <span class="toggle-thumb"></span>
+          </span>
+          <span class="toggle-label">{{ isDarkMode ? 'Dark mode' : 'Light mode' }}</span>
+        </label>
+      </section>
+
+      <section class="setting-row">
+        <div class="setting-meta">
+          <h2>Data sync</h2>
+          <p v-if="authStore.isAuthenticated">
+            Playlists sync automatically on load. Use manual sync for songs, tags, and classes.
+          </p>
+          <p v-else>
+            Sign in with Google to sync your library across devices. Local data is stored in this
+            browser.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="!authStore.isAuthenticated"
+          @click="handleSync"
+        >
+          <AppIcon name="refresh" :size="15" />
+          <span>Sync now</span>
+        </button>
+      </section>
+
+      <section v-if="authStore.isAuthenticated" class="setting-row">
+        <div class="setting-meta">
+          <h2>Spotify</h2>
+          <p v-if="spotifyStore.isChecking">Checking Spotify connection...</p>
+          <template v-else-if="spotifyStore.isConnected">
+            <p class="status-connected">
+              <AppIcon name="spotify" :size="14" />
+              <span>Connected. Search and import tracks when adding songs or playlists.</span>
+            </p>
+          </template>
+          <p v-else>
+            Connect Spotify to search tracks, import playlists, and sync track order.
+          </p>
+        </div>
+        <div v-if="!spotifyStore.isChecking">
+          <button
+            v-if="spotifyStore.isConnected"
+            type="button"
+            class="btn btn-secondary"
+            @click="disconnectSpotify"
+          >
+            Disconnect
+          </button>
+          <button v-else type="button" class="btn btn-spotify" @click="connectSpotify">
+            <AppIcon name="spotify" :size="15" />
+            <span>Connect Spotify</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="setting-row">
+        <template v-if="authStore.isAuthenticated && authStore.user">
+          <div class="user-summary">
+            <img
+              v-if="authStore.user.avatarUrl"
+              :src="authStore.user.avatarUrl"
+              alt="User avatar"
+              class="avatar"
+            />
+            <div class="setting-meta">
+              <h2>{{ authStore.user.name }}</h2>
+              <p>{{ authStore.user.email }}</p>
+            </div>
+          </div>
+          <button type="button" class="btn btn-secondary" @click="logout">Sign out</button>
+        </template>
+        <template v-else>
+          <div class="setting-meta">
+            <h2>Account</h2>
+            <p>You are working offline with local browser storage.</p>
+          </div>
+          <button type="button" class="btn btn-primary" @click="login">
+            Sign in with Google
+          </button>
+        </template>
+      </section>
     </div>
   </div>
 </template>
 
 <style scoped>
 .settings-page {
-  padding: 0 1rem;
-  max-width: 800px;
-  margin: 0 auto;
+  max-width: 720px;
 }
 
-.setting-section {
-  background-color: var(--color-background-soft);
-  padding: 1.5rem;
-  border-radius: 8px;
-  margin-bottom: 1.5rem;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05); /* Keep as is for now, works in both */
+.settings-list {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
 }
 
-.setting-section h3 {
-  margin-top: 0;
-  margin-bottom: 1rem;
-  color: var(--color-heading);
-  font-size: 1.25rem;
-  border-bottom: 1px solid var(--color-border);
-  padding-bottom: 0.5rem;
-}
-
-.setting-section p {
-  color: var(--color-text);
-  margin-bottom: 1rem;
-}
-
-.spotify-connected {
-  color: var(--color-success);
-  font-weight: 600;
-}
-
-.user-profile {
+.setting-row {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.25rem;
+  border-bottom: 1px solid var(--color-border);
 }
-.user-profile div {
-  flex-grow: 1;
+
+.setting-row:last-child {
+  border-bottom: none;
 }
-.user-profile button {
-  margin-left: auto;
+
+.setting-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.setting-meta h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-heading);
+  margin: 0 0 0.25rem;
+}
+
+.setting-meta p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-text-light);
+}
+
+.status-connected {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--color-spotify) !important;
+  font-weight: 500;
+}
+
+.user-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex: 1;
+  min-width: 0;
 }
 
 .avatar {
-  width: 60px;
-  height: 60px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid var(--color-border-hover);
-}
-.btn {
-  padding: 0.75rem 1.25rem;
-  border: none;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s, transform 0.1s;
-}
-.btn-primary {
-  background: var(--color-primary);
-  color: var(--color-text-inverted);
-}
-.btn-primary:hover {
-  background: var(--color-primary-hover);
-  transform: translateY(-1px);
-}
-.btn-secondary {
-  background: var(--color-secondary);
-  color: var(--color-text);
-}
-.btn-secondary:hover {
-  background: var(--color-secondary-hover);
-  transform: translateY(-1px);
-}
-.btn-success {
-  background: var(--color-success);
-  color: var(--color-text-inverted);
-}
-.btn-success:hover {
-  background: var(--color-success-hover);
-  transform: translateY(-1px);
-}
-.btn:disabled {
-  background-color: var(--color-disabled);
-  color: var(--color-disabled-text);
   border: 1px solid var(--color-border);
-  cursor: not-allowed;
-  transform: none;
+  flex-shrink: 0;
 }
 
-/* Toggle Switch Styles */
-.toggle-switch {
-  position: relative;
-  display: inline-flex; /* Changed to inline-flex to align span text */
-  align-items: center; /* Vertically align items */
-  width: 140px; /* Adjust width to accommodate text */
-  height: 24px;
+.toggle-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
-.toggle-switch input {
+.toggle-control input {
+  position: absolute;
   opacity: 0;
   width: 0;
   height: 0;
 }
 
-.slider {
-  position: absolute;
-  cursor: pointer;
-  top: 0;
-  left: 0;
-  width: 40px; /* Fixed width for the slider itself */
-  bottom: 0;
-  background-color: var(--color-secondary); /* Use variable */
-  transition: .4s;
-  border-radius: 24px;
-  border: 1px solid var(--color-heading); /* Changed border to match inner switch */
+.toggle-track {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background-color: var(--color-background-mute);
+  border: 1px solid var(--color-border-strong);
+  transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
-.slider:before {
+.toggle-thumb {
   position: absolute;
-  content: "";
-  height: 16px;
+  top: 2px;
+  left: 2px;
   width: 16px;
-  left: 4px;
-  bottom: 4px;
-  background-color: var(--color-heading); /* Changed to an even darker variable */
-  transition: .4s;
+  height: 16px;
   border-radius: 50%;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  transition: transform 0.18s ease;
 }
 
-input:checked + .slider {
-  background-color: var(--color-primary); /* Use variable */
-  border-color: var(--color-primary); /* Ensure border matches checked background */
+.toggle-control input:checked + .toggle-track {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
 }
 
-input:focus + .slider {
-  border-color: var(--color-primary); /* Change border color on focus */
-  box-shadow: 0 0 0 3px var(--color-primary-soft); /* Enhance box-shadow for better visibility */
+.toggle-control input:checked + .toggle-track .toggle-thumb {
+  transform: translateX(18px);
+  border-color: transparent;
 }
 
-input:checked + .slider:before {
-  transform: translateX(16px);
+.toggle-control input:focus-visible + .toggle-track {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
-/* Text next to the toggle switch */
-.toggle-switch span:last-child {
-  margin-left: 48px; /* Space for the slider */
-  color: var(--color-text); /* Ensure text is visible */
+.toggle-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text);
+  min-width: 72px;
+}
+
+@media (max-width: 600px) {
+  .setting-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.9rem;
+  }
 }
 </style>
