@@ -221,7 +221,7 @@ async function toggleTheme() {
   width: 30px;
   height: 30px;
   border-radius: var(--radius-sm);
-  background-color: var(--color-primary);
+  background-color: var(--color-primary-solid);
   color: #ffffff;
 }
 

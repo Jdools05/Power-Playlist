@@ -4,7 +4,7 @@
   Manages the main application shell, route views, and global overlays.
 -->
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue';
+import { ref, onMounted, computed, watch, defineAsyncComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   usePlaylistsStore,
@@ -16,18 +16,23 @@ import {
 } from './stores';
 import CompactNav from './components/CompactNav.vue';
 import PlaylistList from './components/PlaylistList.vue';
-import PlaylistForm from './components/PlaylistForm.vue';
-import PlaylistDetail from './components/PlaylistDetail.vue';
-import SongForm from './components/SongForm.vue';
-import SongLibrary from './components/SongLibrary.vue';
-import SongEdit from './components/SongEdit.vue';
-import TagManager from './components/TagManager.vue';
-import ExerciseClassManager from './components/ExerciseClassManager.vue';
 import Notification from './components/Notification.vue';
-import Settings from './components/Settings.vue';
-import ConflictResolutionModal from './components/ConflictResolutionModal.vue';
 import SyncStatus from './components/SyncStatus.vue';
 import type { Playlist, Song } from './types';
+
+const PlaylistForm = defineAsyncComponent(() => import('./components/PlaylistForm.vue'));
+const PlaylistDetail = defineAsyncComponent(() => import('./components/PlaylistDetail.vue'));
+const SongForm = defineAsyncComponent(() => import('./components/SongForm.vue'));
+const SongLibrary = defineAsyncComponent(() => import('./components/SongLibrary.vue'));
+const SongEdit = defineAsyncComponent(() => import('./components/SongEdit.vue'));
+const TagManager = defineAsyncComponent(() => import('./components/TagManager.vue'));
+const ExerciseClassManager = defineAsyncComponent(
+  () => import('./components/ExerciseClassManager.vue')
+);
+const Settings = defineAsyncComponent(() => import('./components/Settings.vue'));
+const ConflictResolutionModal = defineAsyncComponent(
+  () => import('./components/ConflictResolutionModal.vue')
+);
 
 const router = useRouter();
 const route = useRoute();
@@ -161,7 +166,6 @@ function handleCancel() {
     <ConflictResolutionModal />
     <SyncStatus />
     <CompactNav
-      v-if="isInitialized"
       :current-section="activeSection"
       @navigate="handleNavigation"
     />
@@ -250,7 +254,7 @@ function handleCancel() {
       </template>
     </main>
 
-    <footer v-if="isInitialized" class="app-footer">
+    <footer class="app-footer">
       <div class="footer-inner">
         <span class="footer-status">
           {{ authStore.isAuthenticated ? 'Cloud sync enabled' : 'Local storage ready' }}

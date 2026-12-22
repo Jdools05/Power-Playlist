@@ -20,15 +20,17 @@
   /* Ink */
   --color-heading: #171614;
   --color-text: #272522;
-  --color-text-light: #625d54;
-  --color-text-muted: #787166;
+  --color-text-light: #57524a;
+  --color-text-muted: #625d54;
   --color-text-inverted: #ffffff;
 
-  /* Primary accent: Signal Vermilion */
-  --color-primary: #d9482b;
-  --color-primary-hover: #be3a20;
-  --color-primary-soft: rgba(217, 72, 43, 0.1);
-  --color-primary-border: rgba(217, 72, 43, 0.35);
+  /* Primary accent: Signal Vermilion (WCAG AA contrast verified) */
+  --color-primary: #be3a20;
+  --color-primary-hover: #a5301a;
+  --color-primary-solid: #c73d22;
+  --color-primary-solid-hover: #b3351c;
+  --color-primary-soft: rgba(199, 61, 34, 0.1);
+  --color-primary-border: rgba(199, 61, 34, 0.35);
 
   /* Secondary / neutral control */
   --color-secondary: #ece8df;
@@ -38,19 +40,19 @@
   --color-success: #15803d;
   --color-success-hover: #166534;
   --color-success-soft: rgba(21, 128, 61, 0.1);
-  --color-warning: #b45309;
-  --color-warning-hover: #92400e;
-  --color-warning-soft: rgba(180, 83, 9, 0.1);
+  --color-warning: #9a4708;
+  --color-warning-hover: #7c3806;
+  --color-warning-soft: rgba(154, 71, 8, 0.1);
   --color-error: #b91c1c;
   --color-error-hover: #991b1b;
   --color-error-soft: rgba(185, 28, 28, 0.08);
   --color-error-border: rgba(185, 28, 28, 0.28);
 
   /* Spotify brand (used only where Spotify is explicitly shown) */
-  --color-spotify: #1a8f43;
-  --color-spotify-hover: #157a38;
-  --color-spotify-soft: rgba(26, 143, 67, 0.1);
-  --color-spotify-border: rgba(26, 143, 67, 0.32);
+  --color-spotify: #157a38;
+  --color-spotify-hover: #12662f;
+  --color-spotify-soft: rgba(21, 122, 56, 0.1);
+  --color-spotify-border: rgba(21, 122, 56, 0.32);
 
   /* Disabled */
   --color-disabled: #e6e1d7;
@@ -102,14 +104,16 @@ html.dark {
 
   --color-heading: #f2efe9;
   --color-text: #dbd7cf;
-  --color-text-light: #9e9a92;
-  --color-text-muted: #7f7b74;
+  --color-text-light: #a8a39b;
+  --color-text-muted: #969188;
   --color-text-inverted: #ffffff;
 
-  --color-primary: #e85d3f;
-  --color-primary-hover: #f07054;
-  --color-primary-soft: rgba(232, 93, 63, 0.14);
-  --color-primary-border: rgba(232, 93, 63, 0.45);
+  --color-primary: #f07b62;
+  --color-primary-hover: #f5917b;
+  --color-primary-solid: #c73d22;
+  --color-primary-solid-hover: #b3351c;
+  --color-primary-soft: rgba(232, 93, 63, 0.16);
+  --color-primary-border: rgba(240, 123, 98, 0.45);
 
   --color-secondary: #252830;
   --color-secondary-hover: #2f333d;
@@ -117,18 +121,20 @@ html.dark {
   --color-success: #4ade80;
   --color-success-hover: #22c55e;
   --color-success-soft: rgba(74, 222, 128, 0.12);
-  --color-warning: #f59e0b;
-  --color-warning-hover: #d97706;
-  --color-warning-soft: rgba(245, 158, 11, 0.12);
-  --color-error: #f87171;
-  --color-error-hover: #ef4444;
+  --color-warning: #fbbf24;
+  --color-warning-hover: #f59e0b;
+  --color-warning-soft: rgba(251, 191, 36, 0.12);
+  --color-error: #fca5a5;
+  --color-error-hover: #f87171;
   --color-error-soft: rgba(248, 113, 113, 0.12);
   --color-error-border: rgba(248, 113, 113, 0.32);
 
-  --color-spotify: #22c55e;
+  --color-spotify: #4ade80;
+  --color-spotify-solid: #157a38;
+  --color-spotify-solid-hover: #12662f;
   --color-spotify-hover: #16a34a;
-  --color-spotify-soft: rgba(34, 197, 94, 0.14);
-  --color-spotify-border: rgba(34, 197, 94, 0.38);
+  --color-spotify-soft: rgba(74, 222, 128, 0.14);
+  --color-spotify-border: rgba(74, 222, 128, 0.38);
 
   --color-disabled: #22252c;
   --color-disabled-text: #686d78;
@@ -239,12 +245,12 @@ code,
 }
 
 .btn-primary {
-  background-color: var(--color-primary);
+  background-color: var(--color-primary-solid);
   color: var(--color-text-inverted);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: var(--color-primary-hover);
+  background-color: var(--color-primary-solid-hover);
 }
 
 .btn-secondary {
@@ -289,12 +295,12 @@ code,
 }
 
 .btn-spotify {
-  background-color: var(--color-spotify);
+  background-color: var(--color-spotify-solid, var(--color-spotify));
   color: #ffffff;
 }
 
 .btn-spotify:hover:not(:disabled) {
-  background-color: var(--color-spotify-hover);
+  background-color: var(--color-spotify-solid-hover, var(--color-spotify-hover));
 }
 
 .btn-ghost {

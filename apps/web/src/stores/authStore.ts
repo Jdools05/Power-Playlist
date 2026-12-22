@@ -175,7 +175,8 @@ export const useAuthStore = defineStore('auth', () => {
         credentials: 'include',
       });
 
-      if (response.ok) {
+      const contentType = response.headers.get('content-type') || '';
+      if (response.ok && contentType.includes('application/json')) {
         const userData: User = await response.json(); // Cast to User type
         user.value = userData;
         isAuthenticated.value = true;
