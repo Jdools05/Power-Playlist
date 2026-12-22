@@ -1,13 +1,12 @@
 <!--
   ConflictResolutionModal.vue
-  
-  Displays sync conflicts and allows user to choose:
-  - Keep my version (resend with new timestamp)
-  - Use server version (discard local changes)
+
+  Displays sync conflicts and lets the user keep local changes or accept the server version.
 -->
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { usePlaylistsStore } from '../stores';
+import AppIcon from './AppIcon.vue';
 
 const playlistsStore = usePlaylistsStore();
 
@@ -40,68 +39,83 @@ async function useServer(index: number) {
 
 function getDisplayValue(obj: any): string {
   if (typeof obj === 'string') return obj;
-  if (Array.isArray(obj)) return `[${obj.length} items]`;
+  if (Array.isArray(obj)) return `${obj.length} items`;
   if (typeof obj === 'object') return JSON.stringify(obj, null, 2);
   return String(obj);
 }
 </script>
 
 <template>
-  <div v-if="hasConflicts" class="conflict-overlay">
+  <div v-if="hasConflicts" class="conflict-overlay" role="dialog" aria-modal="true">
     <div class="conflict-modal">
-      <h2>⚠️ Sync Conflicts Detected</h2>
-      <p class="conflict-description">
-        Your local changes conflict with the server version. Choose how to resolve each conflict:
-      </p>
+      <div class="conflict-header">
+        <AppIcon name="alert" :size="20" class="conflict-icon" />
+        <div>
+          <h2>Sync conflicts detected</h2>
+          <p class="conflict-description">
+            Choose which version to keep for each conflicting playlist.
+          </p>
+        </div>
+      </div>
 
-      <div v-for="(conflict, index) in playlistsStore.conflicts" :key="index" class="conflict-item">
-        <h3>Playlist: {{ conflict.serverVersion.name }}</h3>
-        
+      <div
+        v-for="(conflict, index) in playlistsStore.conflicts"
+        :key="index"
+        class="conflict-item"
+      >
+        <h3>{{ conflict.serverVersion.name }}</h3>
+
         <div class="conflict-versions">
-          <div class="version local-version">
-            <h4>Your Local Version</h4>
-            <div class="version-details">
-              <p><strong>Last Updated:</strong> {{ formatDate(conflict.patch.updatedAt) }}</p>
-              <div class="changes">
-                <strong>Changes:</strong>
-                <ul>
-                  <li v-for="(value, key) in conflict.patch.patch" :key="key">
-                    <strong>{{ key }}:</strong> {{ getDisplayValue(value) }}
-                  </li>
-                </ul>
-              </div>
-            </div>
+          <div class="version">
+            <h4>Local version</h4>
+            <p class="version-time tabular">
+              Updated {{ formatDate(conflict.patch.updatedAt) }}
+            </p>
+            <ul class="changes-list">
+              <li v-for="(value, key) in conflict.patch.patch" :key="key">
+                <strong>{{ key }}:</strong> {{ getDisplayValue(value) }}
+              </li>
+            </ul>
           </div>
 
-          <div class="version server-version">
-            <h4>Server Version</h4>
-            <div class="version-details">
-              <p><strong>Last Updated:</strong> {{ formatDate(conflict.serverVersion.updatedAt) }}</p>
-              <div class="server-data">
-                <p><strong>Name:</strong> {{ conflict.serverVersion.name }}</p>
-                <p v-if="conflict.serverVersion.description">
-                  <strong>Description:</strong> {{ conflict.serverVersion.description }}
-                </p>
-                <p><strong>Songs:</strong> {{ conflict.serverVersion.songIds.length }} songs</p>
+          <div class="version">
+            <h4>Server version</h4>
+            <p class="version-time tabular">
+              Updated {{ formatDate(conflict.serverVersion.updatedAt) }}
+            </p>
+            <dl class="server-data">
+              <div>
+                <dt>Name</dt>
+                <dd>{{ conflict.serverVersion.name }}</dd>
               </div>
-            </div>
+              <div v-if="conflict.serverVersion.description">
+                <dt>Description</dt>
+                <dd>{{ conflict.serverVersion.description }}</dd>
+              </div>
+              <div>
+                <dt>Songs</dt>
+                <dd class="tabular">{{ conflict.serverVersion.songIds.length }} songs</dd>
+              </div>
+            </dl>
           </div>
         </div>
 
         <div class="conflict-actions">
-          <button 
-            class="btn btn-local" 
+          <button
+            type="button"
+            class="btn btn-primary"
+            :disabled="isResolving"
             @click="keepLocal(index)"
-            :disabled="isResolving"
           >
-            {{ isResolving ? 'Resolving...' : 'Keep My Version' }}
+            {{ isResolving ? 'Resolving...' : 'Keep local version' }}
           </button>
-          <button 
-            class="btn btn-server" 
-            @click="useServer(index)"
+          <button
+            type="button"
+            class="btn btn-secondary"
             :disabled="isResolving"
+            @click="useServer(index)"
           >
-            {{ isResolving ? 'Resolving...' : 'Use Server Version' }}
+            {{ isResolving ? 'Resolving...' : 'Use server version' }}
           </button>
         </div>
       </div>
@@ -112,56 +126,76 @@ function getDisplayValue(obj: any): string {
 <style scoped>
 .conflict-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
+  inset: 0;
+  background-color: rgba(17, 18, 20, 0.65);
+  backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: 1300;
   padding: 1rem;
 }
 
 .conflict-modal {
-  background: var(--color-bg);
-  border-radius: 12px;
-  padding: 2rem;
-  max-width: 800px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  max-width: 720px;
   width: 100%;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-overlay);
 }
 
-.conflict-modal h2 {
-  margin: 0 0 0.5rem;
+.conflict-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.conflict-icon {
   color: var(--color-warning);
+  margin-top: 0.15rem;
+}
+
+.conflict-header h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--color-heading);
 }
 
 .conflict-description {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
   color: var(--color-text-light);
-  margin-bottom: 2rem;
 }
 
 .conflict-item {
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 1.5rem;
-  margin-bottom: 1.5rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.conflict-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
 }
 
 .conflict-item h3 {
-  margin: 0 0 1rem;
-  color: var(--color-primary);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-heading);
+  margin-bottom: 0.75rem;
 }
 
 .conflict-versions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: 1.25rem;
+  margin-bottom: 1rem;
 }
 
 @media (max-width: 640px) {
@@ -170,87 +204,57 @@ function getDisplayValue(obj: any): string {
   }
 }
 
-.version {
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 1rem;
-}
-
-.local-version {
-  background: rgba(59, 130, 246, 0.05);
-  border-color: var(--color-primary);
-}
-
-.server-version {
-  background: rgba(34, 197, 94, 0.05);
-  border-color: var(--color-success);
-}
-
 .version h4 {
-  margin: 0 0 0.75rem;
-  font-size: 0.9rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-heading);
+  margin-bottom: 0.2rem;
 }
 
-.version-details {
-  font-size: 0.9rem;
+.version-time {
+  margin: 0 0 0.65rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
 }
 
-.version-details p {
-  margin: 0.5rem 0;
+.changes-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+  color: var(--color-text);
 }
 
-.changes ul, .server-data {
-  margin: 0.5rem 0;
-  padding-left: 1.25rem;
-}
-
-.changes li {
+.changes-list li {
   margin: 0.25rem 0;
   word-break: break-word;
 }
 
+.server-data {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.server-data div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.server-data dt {
+  font-weight: 600;
+  color: var(--color-text-light);
+}
+
+.server-data dd {
+  margin: 0;
+  color: var(--color-text);
+}
+
 .conflict-actions {
   display: flex;
-  gap: 1rem;
-  justify-content: center;
-}
-
-.btn {
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn:disabled {
-  background-color: var(--color-background-mute);
-  color: var(--color-text-light);
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.btn-local {
-  background: var(--color-primary);
-  color: white;
-}
-
-.btn-local:not(:disabled):hover {
-  background: var(--color-primary-hover);
-  transform: translateY(-1px);
-}
-
-.btn-server {
-  background: var(--color-success);
-  color: white;
-}
-
-.btn-server:not(:disabled):hover {
-  background: var(--color-success-hover);
-  transform: translateY(-1px);
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 </style>

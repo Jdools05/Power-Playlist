@@ -1,43 +1,51 @@
 <!--
   App.vue - Root component for Power Playlist PWA
-  
-  This component manages the main application layout and view state.
-  It coordinates between playlist list, detail, and form views.
+
+  Manages the main application shell, route views, and global overlays.
 -->
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue';
+import { ref, onMounted, computed, watch, defineAsyncComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore, useAuthStore, useSpotifyStore } from './stores';
+import {
+  usePlaylistsStore,
+  useSongsStore,
+  useClassesStore,
+  useTagsStore,
+  useAuthStore,
+  useSpotifyStore,
+} from './stores';
 import CompactNav from './components/CompactNav.vue';
 import PlaylistList from './components/PlaylistList.vue';
-import PlaylistForm from './components/PlaylistForm.vue';
-import PlaylistDetail from './components/PlaylistDetail.vue';
-import SongForm from './components/SongForm.vue';
-import SongLibrary from './components/SongLibrary.vue';
-import SongEdit from './components/SongEdit.vue';
-import TagManager from './components/TagManager.vue';
-import ExerciseClassManager from './components/ExerciseClassManager.vue';
 import Notification from './components/Notification.vue';
-import Settings from './components/Settings.vue';
-import ConflictResolutionModal from './components/ConflictResolutionModal.vue';
 import SyncStatus from './components/SyncStatus.vue';
 import type { Playlist, Song } from './types';
 
-// Router and route
+const PlaylistForm = defineAsyncComponent(() => import('./components/PlaylistForm.vue'));
+const PlaylistDetail = defineAsyncComponent(() => import('./components/PlaylistDetail.vue'));
+const SongForm = defineAsyncComponent(() => import('./components/SongForm.vue'));
+const SongLibrary = defineAsyncComponent(() => import('./components/SongLibrary.vue'));
+const SongEdit = defineAsyncComponent(() => import('./components/SongEdit.vue'));
+const TagManager = defineAsyncComponent(() => import('./components/TagManager.vue'));
+const ExerciseClassManager = defineAsyncComponent(
+  () => import('./components/ExerciseClassManager.vue')
+);
+const Settings = defineAsyncComponent(() => import('./components/Settings.vue'));
+const ConflictResolutionModal = defineAsyncComponent(
+  () => import('./components/ConflictResolutionModal.vue')
+);
+
 const router = useRouter();
 const route = useRoute();
 
-// Store instances
 const playlistsStore = usePlaylistsStore();
 const songsStore = useSongsStore();
 const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
 const authStore = useAuthStore();
 const spotifyStore = useSpotifyStore();
-// Track if initial data has loaded
+
 const isInitialized = ref(false);
 
-// Currently selected/editing playlist (derived from route)
 const selectedPlaylist = computed(() => {
   const id = route.params.id;
   if (!id || Array.isArray(id)) return null;
@@ -46,54 +54,24 @@ const selectedPlaylist = computed(() => {
   return playlistsStore.getPlaylistById(numId);
 });
 
-// Currently selected/editing song (derived from route)
 const selectedSong = computed(() => {
   const id = route.params.id;
   if (!id || Array.isArray(id)) return null;
   const numId = parseInt(id, 10);
   if (isNaN(numId)) return null;
-  return songsStore.songs.find(s => s.id === numId);
+  return songsStore.songs.find((s) => s.id === numId);
 });
 
-// Compute title for the header based on route
-const headerTitle = computed(() => {
-  switch (route.name) {
-    case 'playlists':
-      return '🎵 Power Playlist';
-    case 'playlist-create':
-      return 'New Playlist';
-    case 'playlist-edit':
-      return 'Edit Playlist';
-    case 'playlist-detail':
-      return selectedPlaylist.value?.name || 'Playlist Detail';
-    case 'song-create':
-      return 'New Song';
-    case 'songs':
-      return 'Song Library';
-    case 'song-edit':
-      return 'Edit Song';
-    case 'tags':
-      return 'Manage Tags';
-    case 'classes':
-      return 'Manage Classes';
-    case 'settings':
-      return 'Settings';
-    default:
-      return 'Power Playlist';
-  }
-});
-
-// Compute current section based on route meta
 const activeSection = computed(() => {
-  return route.meta.section as 'playlists' | 'songs' | 'tags' | 'classes' | 'settings' || 'playlists';
+  return (
+    (route.meta.section as 'playlists' | 'songs' | 'tags' | 'classes' | 'settings') ||
+    'playlists'
+  );
 });
 
-/**
- * Load all data from IndexedDB on mount.
- */
 onMounted(async () => {
   await authStore.fetchUser();
-  
+
   if (!authStore.isAuthenticated) {
     await Promise.all([
       playlistsStore.loadPlaylists(),
@@ -102,10 +80,9 @@ onMounted(async () => {
       tagsStore.loadTags(),
     ]);
   } else {
-    // authStore.fetchUser() already synced & hydrated server data and returned spotifyConnected
     spotifyStore.setConnected(!!authStore.user?.spotifyConnected);
   }
-  
+
   isInitialized.value = true;
 });
 
@@ -122,16 +99,10 @@ watch(
   }
 );
 
-/**
- * Navigate to create playlist form.
- */
 function showCreatePlaylist() {
   router.push('/playlists/new');
 }
 
-/**
- * Navigate to edit playlist form.
- */
 function showEditPlaylist(playlist: Playlist) {
   if (!playlist.id) {
     console.error('Cannot edit playlist without ID');
@@ -140,9 +111,6 @@ function showEditPlaylist(playlist: Playlist) {
   router.push(`/playlists/${playlist.id}/edit`);
 }
 
-/**
- * Navigate to playlist detail view.
- */
 function showPlaylistDetail(playlist: Playlist) {
   if (!playlist.id) {
     console.error('Cannot navigate to playlist without ID');
@@ -151,16 +119,10 @@ function showPlaylistDetail(playlist: Playlist) {
   router.push(`/playlists/${playlist.id}`);
 }
 
-/**
- * Navigate to add song form.
- */
 function showAddSong() {
   router.push('/songs/new');
 }
 
-/**
- * Navigate to edit song form.
- */
 function showEditSong(song: Song) {
   if (!song.id) {
     console.error('Cannot edit song without ID');
@@ -169,52 +131,30 @@ function showEditSong(song: Song) {
   router.push(`/songs/${song.id}/edit`);
 }
 
-/**
- * Navigate to tag manager.
- */
 function showManageTags() {
   router.push('/tags');
 }
 
-/**
- * Handle navigation from header.
- */
 function handleNavigation(section: string) {
   router.push(`/${section}`);
 }
 
-/**
- * Return to playlist list.
- */
 function backToList() {
   router.push('/playlists');
 }
 
-/**
- * Handle form saved - refresh and return to appropriate view.
- */
 function handlePlaylistSaved(playlist?: Playlist) {
-  if (route.name === 'playlist-edit' && playlist?.id) {
-    // After editing, return to detail view
-    router.push(`/playlists/${playlist.id}`);
-  } else if (playlist?.id) {
-    // After creating, go to detail view
+  if (playlist?.id) {
     router.push(`/playlists/${playlist.id}`);
   } else {
     backToList();
   }
 }
 
-/**
- * Handle song saved - return to previous view.
- */
 function handleSongSaved() {
   router.push('/songs');
 }
 
-/**
- * Handle form cancel.
- */
 function handleCancel() {
   router.back();
 }
@@ -226,20 +166,15 @@ function handleCancel() {
     <ConflictResolutionModal />
     <SyncStatus />
     <CompactNav
-      v-if="isInitialized"
       :current-section="activeSection"
       @navigate="handleNavigation"
-      :title="headerTitle"
     />
 
-    <!-- Main Content -->
     <main class="app-main">
-      <!-- Loading State -->
       <div v-if="!isInitialized" class="loading-screen">
-        <p>Loading your playlists...</p>
+        <p>Loading library...</p>
       </div>
 
-      <!-- Playlist List View -->
       <template v-else-if="route.name === 'playlists'">
         <PlaylistList
           @create="showCreatePlaylist"
@@ -248,7 +183,6 @@ function handleCancel() {
         />
       </template>
 
-      <!-- Create Playlist Form -->
       <template v-else-if="route.name === 'playlist-create'">
         <PlaylistForm
           @saved="handlePlaylistSaved"
@@ -256,7 +190,6 @@ function handleCancel() {
         />
       </template>
 
-      <!-- Edit Playlist Form -->
       <template v-else-if="route.name === 'playlist-edit'">
         <PlaylistForm
           v-if="selectedPlaylist || !route.params.id"
@@ -269,7 +202,6 @@ function handleCancel() {
         </div>
       </template>
 
-      <!-- Playlist Detail View -->
       <template v-else-if="route.name === 'playlist-detail'">
         <PlaylistDetail
           v-if="selectedPlaylist"
@@ -282,7 +214,6 @@ function handleCancel() {
         </div>
       </template>
 
-      <!-- Add Song Form -->
       <template v-else-if="route.name === 'song-create'">
         <SongForm
           @saved="handleSongSaved"
@@ -290,7 +221,6 @@ function handleCancel() {
         />
       </template>
 
-      <!-- Song Library -->
       <template v-else-if="route.name === 'songs'">
         <SongLibrary
           @edit="showEditSong"
@@ -299,7 +229,6 @@ function handleCancel() {
         />
       </template>
 
-      <!-- Edit Song Form -->
       <template v-else-if="route.name === 'song-edit'">
         <SongEdit
           v-if="selectedSong"
@@ -312,30 +241,29 @@ function handleCancel() {
         </div>
       </template>
 
-      <!-- Tag Manager -->
       <template v-else-if="route.name === 'tags'">
         <TagManager />
       </template>
 
-      <!-- Exercise Class Manager -->
       <template v-else-if="route.name === 'classes'">
         <ExerciseClassManager />
       </template>
 
-      <!-- Settings -->
       <template v-else-if="route.name === 'settings'">
         <Settings />
       </template>
-
     </main>
 
-    <!-- Footer -->
     <footer class="app-footer">
-      <p>
-        📱 Works offline • 
-        💾 {{ songsStore.songs.length }} songs • 
-        📋 {{ playlistsStore.playlists.length }} playlists
-      </p>
+      <div class="footer-inner">
+        <span class="footer-status">
+          {{ authStore.isAuthenticated ? 'Cloud sync enabled' : 'Local storage ready' }}
+        </span>
+        <div class="footer-counts tabular">
+          <span>{{ playlistsStore.playlists.length }} playlists</span>
+          <span>{{ songsStore.songs.length }} songs</span>
+        </div>
+      </div>
     </footer>
   </div>
 </template>
@@ -347,53 +275,65 @@ function handleCancel() {
   flex-direction: column;
 }
 
-/* Main content */
 .app-main {
   flex: 1;
-  padding: 0 0 1rem;
-  max-width: 800px;
-  margin: 0 auto;
   width: 100%;
-}
-
-@media (max-width: 1000px) {
-  .app-main {
-    padding-top: 1rem;
-    padding-bottom: 36px;
-  }
-
-  :global(body.nav-expanded) .app-main {
-    padding-bottom: 229px;
-  }
+  padding: 1.5rem 0 2.5rem;
 }
 
 .loading-screen {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 200px;
+  min-height: 220px;
   color: var(--color-text-light);
+  font-size: 0.9375rem;
 }
 
-/* Footer */
 .app-footer {
-  text-align: center;
-  padding: 1rem 0;
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  margin-top: auto;
+  height: var(--footer-height);
   border-top: 1px solid var(--color-border);
-  color: var(--color-text-light);
-  font-size: 0.85rem;
+  background-color: var(--color-surface);
+}
+
+.footer-inner {
+  max-width: var(--content-max);
+  height: 100%;
   margin: 0 auto;
-  max-width: 800px;
-  width: 100%;
+  padding: 0 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
 }
 
-@media (max-width: 1000px) {
-  .app-footer {
-    margin-bottom: 36px;
+.footer-counts {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-family: var(--font-mono);
+}
+
+@media (max-width: 768px) {
+  .app-main {
+    padding: 1rem 0 1.5rem;
   }
-}
 
-.app-footer p {
-  margin: 0;
+  .app-footer {
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+    margin-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+    height: 38px;
+  }
+
+  .footer-inner {
+    padding: 0 1rem;
+    font-size: 0.75rem;
+  }
 }
 </style>

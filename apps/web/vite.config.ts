@@ -20,8 +20,9 @@ export default defineConfig({
       ],
       
       workbox: {
-        // 🚫 Do not let the SPA fallback intercept API routes
+        // Do not let the SPA fallback intercept API routes
         navigateFallbackDenylist: [/^\/api\//],
+        globIgnores: ['**/*.map'],
         
         // ✅ Force new SW to activate immediately
         skipWaiting: true,
@@ -52,8 +53,8 @@ export default defineConfig({
         name: 'Power Playlist',
         short_name: 'PowerPlaylist',
         description: 'Offline-first playlist manager for exercise classes',
-        theme_color: '#ffffff',
-        background_color: '#ffffff',
+        theme_color: '#c73d22',
+        background_color: '#f6f4ef',
         display: 'standalone',
         icons: [
           {
@@ -100,6 +101,10 @@ export default defineConfig({
       },
     }),
   ],
+
+  build: {
+    sourcemap: true,
+  },
 
   server: {
     host: true,

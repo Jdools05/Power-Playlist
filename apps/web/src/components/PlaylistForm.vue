@@ -1,21 +1,18 @@
 <!--
   PlaylistForm.vue
-  
-  Form component for creating and editing playlists.
-  Supports both create and edit modes based on whether
-  a playlist prop is provided.
+
+  Form for creating and editing playlists.
 -->
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue';
 import { usePlaylistsStore } from '../stores';
 import type { Playlist } from '../types';
+import AppIcon from './AppIcon.vue';
 
-// Props for edit mode
 const props = defineProps<{
   playlist?: Playlist | null;
 }>();
 
-// Events emitted to parent
 const emit = defineEmits<{
   (e: 'saved', playlist?: Playlist): void;
   (e: 'cancel'): void;
@@ -23,19 +20,14 @@ const emit = defineEmits<{
 
 const playlistsStore = usePlaylistsStore();
 
-// Form state
 const name = ref('');
 const description = ref('');
 const isSubmitting = ref(false);
 
-// Computed: determine if we're in edit mode
 const isEditMode = computed(() => !!props.playlist?.id);
-const formTitle = computed(() => isEditMode.value ? 'Edit Playlist' : 'Create Playlist');
-const submitLabel = computed(() => isEditMode.value ? 'Save Changes' : 'Create Playlist');
+const formTitle = computed(() => (isEditMode.value ? 'Edit playlist' : 'New playlist'));
+const submitLabel = computed(() => (isEditMode.value ? 'Save changes' : 'Create playlist'));
 
-/**
- * Watch for playlist prop changes and populate form.
- */
 watch(
   () => props.playlist,
   (newPlaylist) => {
@@ -49,19 +41,12 @@ watch(
   { immediate: true }
 );
 
-/**
- * Reset form to initial state.
- */
 function resetForm() {
   name.value = '';
   description.value = '';
 }
 
-/**
- * Handle form submission for create or update.
- */
 async function handleSubmit() {
-  // Validate required fields
   if (!name.value.trim()) {
     alert('Please enter a playlist name');
     return;
@@ -71,16 +56,14 @@ async function handleSubmit() {
 
   try {
     let savedPlaylist: Playlist | undefined;
-    
+
     if (isEditMode.value && props.playlist?.id) {
-      // Update existing playlist
       await playlistsStore.updatePlaylist(props.playlist.id, {
         name: name.value.trim(),
         description: description.value.trim() || undefined,
       });
       savedPlaylist = playlistsStore.getPlaylistById(props.playlist.id);
     } else {
-      // Create new playlist
       const playlistId = await playlistsStore.addPlaylist({
         name: name.value.trim(),
         description: description.value.trim() || undefined,
@@ -100,9 +83,6 @@ async function handleSubmit() {
   }
 }
 
-/**
- * Handle cancel action.
- */
 function handleCancel() {
   resetForm();
   emit('cancel');
@@ -110,152 +90,99 @@ function handleCancel() {
 </script>
 
 <template>
-  <div class="playlist-form">
-    <h2>{{ formTitle }}</h2>
-    
-    <form @submit.prevent="handleSubmit">
-      <!-- Playlist Name -->
-      <div class="form-group">
-        <label for="name">Playlist Name *</label>
-        <input
-          id="name"
-          v-model="name"
-          type="text"
-          placeholder="e.g., Morning Workout Mix"
-          required
-          :disabled="isSubmitting"
-        />
-      </div>
-      
-      <!-- Description (optional) -->
-      <div class="form-group">
-        <label for="description">Description</label>
-        <textarea
-          id="description"
-          v-model="description"
-          placeholder="Add a description for your playlist..."
-          rows="3"
-          :disabled="isSubmitting"
-        />
-      </div>
-      
-      <!-- Form Actions -->
-      <div class="form-actions">
-        <button
-          type="button"
-          class="btn btn-secondary"
-          @click="handleCancel"
-          :disabled="isSubmitting"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          class="btn btn-primary"
-          :disabled="isSubmitting"
-        >
-          {{ isSubmitting ? 'Saving...' : submitLabel }}
-        </button>
-      </div>
-    </form>
+  <div class="page-shell form-page">
+    <button type="button" class="btn btn-ghost back-link" @click="handleCancel">
+      <AppIcon name="arrow-left" :size="16" />
+      <span>Back</span>
+    </button>
+
+    <div class="form-card">
+      <h1 class="form-title">{{ formTitle }}</h1>
+
+      <form @submit.prevent="handleSubmit">
+        <div class="form-field">
+          <label class="form-label" for="name">Playlist name *</label>
+          <input
+            id="name"
+            v-model="name"
+            type="text"
+            class="form-input"
+            placeholder="Morning HIIT mix"
+            required
+            :disabled="isSubmitting"
+          />
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="description">Description</label>
+          <textarea
+            id="description"
+            v-model="description"
+            class="form-textarea"
+            placeholder="Optional notes on tempo, flow, or class focus"
+            rows="3"
+            :disabled="isSubmitting"
+          />
+        </div>
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            :disabled="isSubmitting"
+            @click="handleCancel"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="btn btn-primary"
+            :disabled="isSubmitting"
+          >
+            {{ isSubmitting ? 'Saving...' : submitLabel }}
+          </button>
+        </div>
+      </form>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.playlist-form {
-  padding: 1rem;
-  background-color: var(--color-background-soft);
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+.form-page {
+  max-width: 640px;
+}
+
+.back-link {
+  padding-left: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.form-card {
+  padding: 1.5rem;
+  background-color: var(--color-surface);
   border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
-h2 {
-  margin: 0 0 1.5rem;
-  color: var(--color-heading);
+.form-title {
+  font-size: 1.375rem;
+  font-weight: 700;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.form-group {
-  margin-bottom: 1rem;
-}
-
-label {
-  display: block;
-  margin-bottom: 0.5rem;
-  font-weight: 500;
-  color: var(--color-text);
-}
-
-input,
-textarea {
-  width: 100%;
-  padding: 0.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  font-size: 1rem;
-  background-color: var(--color-background);
-  color: var(--color-text);
-  font-family: inherit;
-  transition: border-color 0.2s, box-shadow 0.2s;
-  box-sizing: border-box;
-}
-
-input:focus,
-textarea:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-soft);
-}
-
-input:disabled,
-textarea:disabled {
-  background-color: var(--color-background-mute);
-  cursor: not-allowed;
-}
-
-textarea {
+.form-textarea {
   resize: vertical;
-  min-height: 80px;
+  min-height: 88px;
 }
 
 .form-actions {
   display: flex;
-  gap: 0.75rem;
   justify-content: flex-end;
+  gap: 0.5rem;
   margin-top: 1.5rem;
-}
-
-.btn {
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 6px;
-  font-size: 1rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s, transform 0.1s;
-}
-
-.btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.btn-primary {
-  background-color: var(--color-primary);
-  color: var(--color-text-inverted);
-}
-
-.btn-primary:hover:not(:disabled) {
-  background-color: var(--color-primary-hover);
-}
-
-.btn-secondary {
-  background-color: var(--color-secondary);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-}
-
-.btn-secondary:hover:not(:disabled) {
-  background-color: var(--color-secondary-hover);
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
 }
 </style>

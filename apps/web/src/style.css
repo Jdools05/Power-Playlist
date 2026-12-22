@@ -1,92 +1,521 @@
+/* Power Playlist Design System
+ * Studio Cue Sheet aesthetic: warm paper light mode, matte console dark mode,
+ * signal vermilion accent, tabular monospace timings, hairline rules over nested boxes.
+ */
+
 :root {
-  /* Light theme variables */
-  --color-background: #ffffff;
-  --color-background-soft: #f9f9f9;
-  --color-background-mute: #f1f1f1;
-  --color-border: #b0b0b0;
-  --color-border-hover: #d3d3d3;
-  --color-heading: #2c3e50;
-  --color-text: #213547;
-  --color-text-light: #5a6a7a;
+  /* Surfaces */
+  --color-background: #f6f4ef;
+  --color-surface: #ffffff;
+  --color-background-soft: #ffffff;
+  --color-background-mute: #ece8df;
+  --color-background-subtle: #f1eee7;
+  --color-bg: #ffffff;
+
+  /* Hairlines & borders */
+  --color-border: #d9d3c7;
+  --color-border-strong: #c2baa9;
+  --color-border-hover: #b5ac9a;
+
+  /* Ink */
+  --color-heading: #171614;
+  --color-text: #272522;
+  --color-text-light: #57524a;
+  --color-text-muted: #625d54;
   --color-text-inverted: #ffffff;
 
-  --color-primary: #3498db;
-  --color-primary-hover: #2980b9;
-  --color-primary-soft: #e0f2fe; /* New variable for light theme */
-  --color-secondary: #e9ecef;
-  --color-secondary-hover: #dae0e5;
-  --color-success: #2ecc71;
-  --color-warning: #f39c12;
-  --color-error: #e74c3c;
-  --color-disabled: #cbd5e1;
-  --color-disabled-text: #475569;
+  /* Primary accent: Signal Vermilion (WCAG AA contrast verified) */
+  --color-primary: #be3a20;
+  --color-primary-hover: #a5301a;
+  --color-primary-solid: #c73d22;
+  --color-primary-solid-hover: #b3351c;
+  --color-primary-soft: rgba(199, 61, 34, 0.1);
+  --color-primary-border: rgba(199, 61, 34, 0.35);
 
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
+  /* Secondary / neutral control */
+  --color-secondary: #ece8df;
+  --color-secondary-hover: #e1dbd0;
+
+  /* Semantic */
+  --color-success: #15803d;
+  --color-success-hover: #166534;
+  --color-success-soft: rgba(21, 128, 61, 0.1);
+  --color-warning: #9a4708;
+  --color-warning-hover: #7c3806;
+  --color-warning-soft: rgba(154, 71, 8, 0.1);
+  --color-error: #b91c1c;
+  --color-error-hover: #991b1b;
+  --color-error-soft: rgba(185, 28, 28, 0.08);
+  --color-error-border: rgba(185, 28, 28, 0.28);
+
+  /* Spotify brand (used only where Spotify is explicitly shown) */
+  --color-spotify: #157a38;
+  --color-spotify-hover: #12662f;
+  --color-spotify-soft: rgba(21, 122, 56, 0.1);
+  --color-spotify-border: rgba(21, 122, 56, 0.32);
+
+  /* Disabled */
+  --color-disabled: #e6e1d7;
+  --color-disabled-text: #8b8479;
+
+  /* Typography */
+  --font-sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radius scale */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+
+  /* Elevation (used only for actual overlays/floating layers) */
+  --shadow-overlay: 0 12px 32px rgba(23, 22, 20, 0.16);
+  --shadow-float: 0 6px 20px rgba(23, 22, 20, 0.14);
+
+  /* Layout */
+  --content-max: 960px;
+  --nav-height: 58px;
+  --bottom-nav-height: 64px;
+  --footer-height: 44px;
+
+  font-family: var(--font-sans);
+  line-height: 1.45;
   font-weight: 400;
-
   color: var(--color-text);
   background-color: var(--color-background);
-
+  color-scheme: light;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Dark theme variables */
 html.dark {
-  --color-background: #1a1a1a;
-  --color-background-soft: #242424;
-  --color-background-mute: #2f2f2f;
-  --color-border: #3a3a3a;
-  --color-border-hover: #555555;
-  --color-heading: #e0e0e0;
-  --color-text: #cccccc;
-  --color-text-light: #aaaaaa;
+  color-scheme: dark;
+  --color-background: #111214;
+  --color-surface: #181a1e;
+  --color-background-soft: #181a1e;
+  --color-background-mute: #252830;
+  --color-background-subtle: #1d2026;
+  --color-bg: #181a1e;
+
+  --color-border: #2c303a;
+  --color-border-strong: #3d4250;
+  --color-border-hover: #494f5f;
+
+  --color-heading: #f2efe9;
+  --color-text: #dbd7cf;
+  --color-text-light: #a8a39b;
+  --color-text-muted: #969188;
   --color-text-inverted: #ffffff;
 
-  --color-primary: #3498db; /* Can adjust for dark mode if needed */
-  --color-primary-hover: #4aa7ec;
-  --color-primary-soft: rgba(52, 152, 219, 0.2); /* New variable for dark theme */
-  --color-secondary: #3a3a3a;
-  --color-secondary-hover: #4e4e4e;
-  --color-success: #27ae60;
-  --color-warning: #d68910;
-  --color-error: #c0392b;
-  --color-disabled: #3f4650;
-  --color-disabled-text: #9aa4b2;
+  --color-primary: #f07b62;
+  --color-primary-hover: #f5917b;
+  --color-primary-solid: #c73d22;
+  --color-primary-solid-hover: #b3351c;
+  --color-primary-soft: rgba(232, 93, 63, 0.16);
+  --color-primary-border: rgba(240, 123, 98, 0.45);
+
+  --color-secondary: #252830;
+  --color-secondary-hover: #2f333d;
+
+  --color-success: #4ade80;
+  --color-success-hover: #22c55e;
+  --color-success-soft: rgba(74, 222, 128, 0.12);
+  --color-warning: #fbbf24;
+  --color-warning-hover: #f59e0b;
+  --color-warning-soft: rgba(251, 191, 36, 0.12);
+  --color-error: #fca5a5;
+  --color-error-hover: #f87171;
+  --color-error-soft: rgba(248, 113, 113, 0.12);
+  --color-error-border: rgba(248, 113, 113, 0.32);
+
+  --color-spotify: #4ade80;
+  --color-spotify-solid: #157a38;
+  --color-spotify-solid-hover: #12662f;
+  --color-spotify-hover: #16a34a;
+  --color-spotify-soft: rgba(74, 222, 128, 0.14);
+  --color-spotify-border: rgba(74, 222, 128, 0.38);
+
+  --color-disabled: #22252c;
+  --color-disabled-text: #686d78;
+
+  --shadow-overlay: 0 18px 44px rgba(0, 0, 0, 0.55);
+  --shadow-float: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+
+body {
+  display: block;
+  overflow-x: hidden;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+#app {
+  width: 100%;
+  min-height: 100vh;
 }
 
 a {
   font-weight: 500;
   color: var(--color-primary);
-  text-decoration: inherit;
+  text-decoration: none;
 }
+
 a:hover {
   color: var(--color-primary-hover);
+  text-decoration: underline;
 }
 
-body {
+h1,
+h2,
+h3,
+h4,
+h5 {
   margin: 0;
-  display: flex;
-  place-items: center;
-  min-width: 320px;
-  min-height: 100vh;
-  background-color: var(--color-background);
-  color: var(--color-text);
-  transition: background-color 0.3s, color 0.3s;
+  color: var(--color-heading);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+code,
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shared button system */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.95rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn:disabled {
+  background-color: var(--color-disabled);
+  border-color: transparent;
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background-color: var(--color-primary-solid);
+  color: var(--color-text-inverted);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--color-primary-solid-hover);
+}
+
+.btn-secondary {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--color-background-mute);
+  border-color: var(--color-border-strong);
+}
+
+.btn-danger {
+  background-color: var(--color-error-soft);
+  color: var(--color-error);
+  border-color: var(--color-error-border);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: var(--color-error);
+  color: #ffffff;
+  border-color: var(--color-error);
+}
+
+.btn-success {
+  background-color: var(--color-success);
+  color: #ffffff;
+}
+
+.btn-success:hover:not(:disabled) {
+  background-color: var(--color-success-hover);
+}
+
+.btn-warning {
+  background-color: var(--color-warning);
+  color: #ffffff;
+}
+
+.btn-warning:hover:not(:disabled) {
+  background-color: var(--color-warning-hover);
+}
+
+.btn-spotify {
+  background-color: var(--color-spotify-solid, var(--color-spotify));
+  color: #ffffff;
+}
+
+.btn-spotify:hover:not(:disabled) {
+  background-color: var(--color-spotify-solid-hover, var(--color-spotify-hover));
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--color-text-light);
+  border-color: transparent;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background-color: var(--color-background-mute);
   color: var(--color-heading);
 }
 
-#app {
-  width: 100%;
-  margin: 0 auto;
-  padding: 0;
+.btn-small {
+  padding: 0.4rem 0.7rem;
+  font-size: 0.8125rem;
 }
 
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-light);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-icon:hover:not(:disabled) {
+  background-color: var(--color-background-mute);
+  color: var(--color-heading);
+}
+
+.btn-icon.btn-danger,
+.btn-icon.btn-remove {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-light);
+}
+
+.btn-icon.btn-danger:hover:not(:disabled),
+.btn-icon.btn-remove:hover:not(:disabled) {
+  background-color: var(--color-error-soft);
+  color: var(--color-error);
+}
+
+/* Shared form controls */
+.form-field {
+  margin-bottom: 1.25rem;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-heading);
+}
+
+.form-input,
+.form-select,
+.form-textarea {
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-input:hover:not(:disabled),
+.form-select:hover:not(:disabled),
+.form-textarea:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+}
+
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.form-input:disabled,
+.form-select:disabled,
+.form-textarea:disabled {
+  background-color: var(--color-background-subtle);
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+/* Shared view layout */
+.page-shell {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-bottom: 1rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.page-title {
+  font-size: 1.625rem;
+  font-weight: 700;
+  color: var(--color-heading);
+  letter-spacing: -0.025em;
+}
+
+.page-subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-text-light);
+}
+
+/* Shared badges & tags */
+.spotify-badge,
+.spotify-link,
+.spotify-linked-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-spotify-border);
+  background-color: var(--color-spotify-soft);
+  color: var(--color-spotify);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.tag-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-xs);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+}
+
+.weight-light {
+  color: var(--color-success);
+}
+
+.weight-normal {
+  color: var(--color-warning);
+}
+
+.weight-heavy {
+  color: var(--color-error);
+}
+
+/* Shared empty/loading states */
+.state-message {
+  padding: 2.5rem 1.25rem;
+  text-align: center;
+  color: var(--color-text-light);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.state-message p {
+  margin: 0 0 1rem;
+}
+
+.state-message p:last-child {
+  margin-bottom: 0;
+}
+
+/* Custom scrollbar (subtle) */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: 4px;
+}
+
+@media (max-width: 768px) {
+  .page-shell {
+    padding: 0 1rem;
+  }
+
+  .page-title {
+    font-size: 1.375rem;
+  }
+}

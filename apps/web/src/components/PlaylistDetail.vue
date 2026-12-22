@@ -1,25 +1,32 @@
 <!--
   PlaylistDetail.vue
-  
-  Shows detailed view of a playlist with its songs.
-  Allows adding/removing songs from the playlist.
+
+  Detailed cue-sheet view for a playlist with drag-and-drop track ordering,
+  selection summary bar, class/tag/weight breakdown, and Spotify sync.
 -->
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
 import draggable from 'vuedraggable';
-import { usePlaylistsStore, useSongsStore, useClassesStore, useTagsStore, useNotificationsStore, useAuthStore, useSpotifyStore } from '../stores';
+import {
+  usePlaylistsStore,
+  useSongsStore,
+  useClassesStore,
+  useTagsStore,
+  useNotificationsStore,
+  useAuthStore,
+  useSpotifyStore,
+} from '../stores';
 import type { Playlist, Song, Tag, SpotifyTrack } from '@power-playlist/shared';
 import SongFilter from './SongFilter.vue';
 import Modal from './Modal.vue';
+import AppIcon from './AppIcon.vue';
 import * as spotifyApi from '../services/spotifyApiClient';
 import { SpotifyAuthError } from '../services/spotifyApiClient';
 
-// Props
 const props = defineProps<{
   playlist: Playlist;
 }>();
 
-// Events
 const emit = defineEmits<{
   (e: 'back'): void;
   (e: 'add-song'): void;
@@ -39,7 +46,6 @@ const isUpdatingSpotifyPlaylist = ref(false);
 const showSpotifyOverwriteModal = ref(false);
 const isSyncingFromSpotify = ref(false);
 
-// Screen width tracking
 const isWideScreen = ref(false);
 let mediaQueryList: MediaQueryList | null = null;
 
@@ -48,7 +54,7 @@ const handleResize = (event: MediaQueryListEvent) => {
 };
 
 onMounted(() => {
-  mediaQueryList = window.matchMedia('(min-width: 1000px)');
+  mediaQueryList = window.matchMedia('(min-width: 900px)');
   isWideScreen.value = mediaQueryList.matches;
   mediaQueryList.addEventListener('change', handleResize);
 });
@@ -59,15 +65,13 @@ onUnmounted(() => {
   }
 });
 
-
-// Get songs in this playlist
 const playlistSongs = computed(() => {
   return playlistsStore.getPlaylistSongs(props.playlist.id!);
 });
 
 const linkedSpotifyTrackIds = computed(() =>
   playlistSongs.value
-    .map(song => song.spotifyId)
+    .map((song) => song.spotifyId)
     .filter((spotifyId): spotifyId is string => !!spotifyId)
 );
 
@@ -82,15 +86,15 @@ const canPullFromSpotify = computed(
   () => canManageSpotifyPlaylist.value && hasSpotifyPlaylistLink.value
 );
 const spotifySyncActionLabel = computed(() =>
-  hasSpotifyPlaylistLink.value ? '🔄 Update Spotify Playlist' : '🎧 Create Spotify Playlist'
+  hasSpotifyPlaylistLink.value ? 'Update Spotify Playlist' : 'Create Spotify Playlist'
 );
 const spotifySyncModalTitle = computed(() =>
   hasSpotifyPlaylistLink.value ? 'Update Spotify Playlist?' : 'Create Spotify Playlist?'
 );
 const spotifySyncModalDescription = computed(() =>
   hasSpotifyPlaylistLink.value
-    ? 'This will modify your Spotify playlist to match this playlist\'s current order. Only songs linked to Spotify will be kept in Spotify after this update.'
-    : 'This will create a new Spotify playlist from this playlist\'s current order. Only songs linked to Spotify will be added to Spotify.'
+    ? "This will modify your Spotify playlist to match this playlist's current order. Only songs linked to Spotify will be kept in Spotify after this update."
+    : "This will create a new Spotify playlist from this playlist's current order. Only songs linked to Spotify will be added to Spotify."
 );
 
 const playlistStats = computed(() => {
@@ -98,7 +102,7 @@ const playlistStats = computed(() => {
   if (songs.length === 0) {
     return {
       majorityClass: 'N/A',
-      tagUsage: [] as ({ id: number; name: string; color: string; count: number })[],
+      tagUsage: [] as { id: number; name: string; color: string; count: number }[],
       weightCounts: {
         light: 0,
         normal: 0,
@@ -108,13 +112,12 @@ const playlistStats = computed(() => {
     };
   }
 
-  // Calculate majority class
   const classCounts: Record<number, number> = {};
   let maxClassCount = 0;
   let majorityClassId: number | null = null;
 
-  songs.forEach(song => {
-    song.classIds.forEach(classId => {
+  songs.forEach((song) => {
+    song.classIds.forEach((classId) => {
       classCounts[classId] = (classCounts[classId] || 0) + 1;
       if (classCounts[classId] > maxClassCount) {
         maxClassCount = classCounts[classId];
@@ -127,10 +130,9 @@ const playlistStats = computed(() => {
     ? classesStore.getClassById(majorityClassId)?.name || 'Unknown'
     : 'N/A';
 
-  // Calculate tag usage
   const tagCounts: Record<number, number> = {};
-  songs.forEach(song => {
-    song.tagIds.forEach(tagId => {
+  songs.forEach((song) => {
+    song.tagIds.forEach((tagId) => {
       tagCounts[tagId] = (tagCounts[tagId] || 0) + 1;
     });
   });
@@ -143,7 +145,6 @@ const playlistStats = computed(() => {
     .filter(Boolean)
     .sort((a, b) => b!.count - a!.count);
 
-  // Calculate weight category counts
   const weightCounts = {
     light: 0,
     normal: 0,
@@ -151,7 +152,7 @@ const playlistStats = computed(() => {
     none: 0,
   };
 
-  songs.forEach(song => {
+  songs.forEach((song) => {
     if (song.usesWeights && song.weightCategory) {
       weightCounts[song.weightCategory]++;
     } else {
@@ -161,18 +162,17 @@ const playlistStats = computed(() => {
 
   return {
     majorityClass,
-    tagUsage: tagUsage as ({ id: number; name: string; color: string; count: number })[],
+    tagUsage: tagUsage as { id: number; name: string; color: string; count: number }[],
     weightCounts,
   };
 });
 
-// Draggable songs list
 const draggableSongs = ref<Song[]>([]);
 const isDragging = ref(false);
 
 watch(
   playlistSongs,
-  newSongs => {
+  (newSongs) => {
     if (!isDragging.value) {
       draggableSongs.value = [...newSongs];
     }
@@ -180,12 +180,9 @@ watch(
   { immediate: true }
 );
 
-/**
- * Handle song reordering.
- */
 async function onDragEnd() {
   if (props.playlist.id) {
-    const newSongIds = draggableSongs.value.map(s => s.id!);
+    const newSongIds = draggableSongs.value.map((s) => s.id!);
     await playlistsStore.reorderPlaylistSongs(props.playlist.id, newSongIds);
   }
   isDragging.value = false;
@@ -195,80 +192,77 @@ function onDragStart() {
   isDragging.value = true;
 }
 
-/**
- * Move selected songs to the top of the playlist.
- */
 async function snapToTop() {
   if (props.playlist.id && selectedSongs.value.length > 0) {
-    const currentSongIds = draggableSongs.value.map(s => s.id!);
-    
+    const currentSongIds = draggableSongs.value.map((s) => s.id!);
     const selectedIds = new Set(selectedSongs.value);
-    
-    const snappedSongs = currentSongIds.filter(id => selectedIds.has(id));
-    const remainingSongs = currentSongIds.filter(id => !selectedIds.has(id));
-    
+    const snappedSongs = currentSongIds.filter((id) => selectedIds.has(id));
+    const remainingSongs = currentSongIds.filter((id) => !selectedIds.has(id));
     const newSongIds = [...snappedSongs, ...remainingSongs];
-    
+
     await playlistsStore.reorderPlaylistSongs(props.playlist.id, newSongIds);
-    
     selectedSongs.value = [];
   }
 }
 
-// Select all songs
 const selectAll = computed({
   get: () =>
     playlistSongs.value.length > 0 &&
     selectedSongs.value.length === playlistSongs.value.length,
-  set: value => {
+  set: (value) => {
     if (value) {
-      selectedSongs.value = playlistSongs.value.map(s => s.id!);
+      selectedSongs.value = playlistSongs.value.map((s) => s.id!);
     } else {
       selectedSongs.value = [];
     }
   },
 });
 
-// Get available songs not in the playlist
 const availableSongs = computed(() => {
-  const songIdsInPlaylist = new Set(playlistSongs.value.map(s => s.id));
+  const songIdsInPlaylist = new Set(playlistSongs.value.map((s) => s.id));
   return songsStore.songs.filter(
-    song => song.id && !songIdsInPlaylist.has(song.id) && !song.deletedAt
+    (song) => song.id && !songIdsInPlaylist.has(song.id) && !song.deletedAt
   );
 });
 
 const filteredAvailableSongs = ref<Song[]>([]);
 
-// Total duration
 const totalDuration = computed(() => {
   if (!props.playlist.id) return '0:00';
   return playlistsStore.formatPlaylistDuration(props.playlist.id);
 });
 
-/**
- * Get class names for a song.
- */
+function formatTrackNumber(index: number): string {
+  return String(index + 1).padStart(2, '0');
+}
+
 function getClassNames(song: Song): string {
-  return song.classIds
-    .map(id => classesStore.getClassById(id)?.name)
-    .filter(Boolean)
-    .join(', ') || 'No classes';
+  return (
+    song.classIds
+      .map((id) => classesStore.getClassById(id)?.name)
+      .filter(Boolean)
+      .join(', ') || 'No classes'
+  );
 }
 
 function getWeightClass(category: string | undefined) {
   if (!category) return '';
   switch (category) {
-    case 'light': return 'weight-light';
-    case 'normal': return 'weight-normal';
-    case 'heavy': return 'weight-heavy';
-    default: return '';
+    case 'light':
+      return 'weight-light';
+    case 'normal':
+      return 'weight-normal';
+    case 'heavy':
+      return 'weight-heavy';
+    default:
+      return '';
   }
 }
 
 function getTags(tagIds: number[]): Tag[] {
   if (!tagIds) return [];
   return tagIds
-    .map(id => tagsStore.tags.find(t => t.id === id))
+    .map((id) => tagsStore.tags.find((t) => t.id === id))
     .filter(Boolean) as Tag[];
 }
 
@@ -280,21 +274,15 @@ function capitalize(str: string | undefined) {
 const songsToAdd = ref<number[]>([]);
 
 const selectedPlaylistSongs = computed(() => {
-  if (selectedSongs.value.length === 0) {
-    return [] as Song[];
-  }
-
+  if (selectedSongs.value.length === 0) return [] as Song[];
   const selectedSongIds = new Set(selectedSongs.value);
-  return playlistSongs.value.filter(song => song.id && selectedSongIds.has(song.id));
+  return playlistSongs.value.filter((song) => song.id && selectedSongIds.has(song.id));
 });
 
 const selectedAddSongs = computed(() => {
-  if (songsToAdd.value.length === 0) {
-    return [] as Song[];
-  }
-
+  if (songsToAdd.value.length === 0) return [] as Song[];
   return songsToAdd.value
-    .map(songId => songsStore.getSongById(songId))
+    .map((songId) => songsStore.getSongById(songId))
     .filter((song): song is Song => !!song && !song.deletedAt);
 });
 
@@ -313,7 +301,9 @@ const selectedAddDurationSeconds = computed(() =>
 );
 
 const selectedTotalDuration = computed(() =>
-  songsStore.formatDuration(selectedPlaylistDurationSeconds.value + selectedAddDurationSeconds.value)
+  songsStore.formatDuration(
+    selectedPlaylistDurationSeconds.value + selectedAddDurationSeconds.value
+  )
 );
 
 const selectedSongsSummaryLabel = computed(() => {
@@ -328,9 +318,24 @@ const selectedSongsSummaryLabel = computed(() => {
   return `${selectedPlaylistSongCount.value} selected`;
 });
 
-/**
- * Add selected songs to the playlist.
- */
+function togglePlaylistSong(songId: number) {
+  const idx = selectedSongs.value.indexOf(songId);
+  if (idx > -1) {
+    selectedSongs.value.splice(idx, 1);
+  } else {
+    selectedSongs.value.push(songId);
+  }
+}
+
+function toggleAddSong(songId: number) {
+  const idx = songsToAdd.value.indexOf(songId);
+  if (idx > -1) {
+    songsToAdd.value.splice(idx, 1);
+  } else {
+    songsToAdd.value.push(songId);
+  }
+}
+
 async function addSelectedToPlaylist() {
   if (props.playlist.id && songsToAdd.value.length > 0) {
     await playlistsStore.addSongsToPlaylist(props.playlist.id, songsToAdd.value);
@@ -338,18 +343,12 @@ async function addSelectedToPlaylist() {
   }
 }
 
-/**
- * Remove a song from the playlist.
- */
 async function removeFromPlaylist(songId: number) {
   if (props.playlist.id) {
     await playlistsStore.removeSongFromPlaylist(props.playlist.id, songId);
   }
 }
 
-/**
- * Remove selected songs from the playlist.
- */
 async function removeSelectedFromPlaylist() {
   if (props.playlist.id && selectedSongs.value.length > 0) {
     await playlistsStore.removeSongsFromPlaylist(props.playlist.id, selectedSongs.value);
@@ -448,8 +447,8 @@ async function handleOverwriteLocalWithSpotify() {
 
     const existingSongsBySpotifyId = new Map(
       songsStore.songs
-        .filter(song => song.spotifyId)
-        .map(song => [song.spotifyId as string, song])
+        .filter((song) => song.spotifyId)
+        .map((song) => [song.spotifyId as string, song])
     );
 
     let createdSongs = 0;
@@ -474,7 +473,7 @@ async function handleOverwriteLocalWithSpotify() {
 
       const resolvedSong = newSongId
         ? songsStore.getSongById(newSongId)
-        : songsStore.songs.find(song => song.spotifyId === track.id);
+        : songsStore.songs.find((song) => song.spotifyId === track.id);
 
       if (resolvedSong?.id) {
         existingSongsBySpotifyId.set(track.id, resolvedSong);
@@ -488,16 +487,18 @@ async function handleOverwriteLocalWithSpotify() {
 
     const currentSongsBySpotifyId = new Map(
       songsStore.songs
-        .filter(song => song.spotifyId && song.id)
-        .map(song => [song.spotifyId as string, song.id as number])
+        .filter((song) => song.spotifyId && song.id)
+        .map((song) => [song.spotifyId as string, song.id as number])
     );
 
     const spotifySongIdsInOrder = spotifyTracks
-      .map(track => currentSongsBySpotifyId.get(track.id))
+      .map((track) => currentSongsBySpotifyId.get(track.id))
       .filter((id): id is number => typeof id === 'number');
 
     if (spotifySongIdsInOrder.length !== spotifyTracks.length) {
-      throw new Error('Could not map all Spotify songs into local songs. Local playlist was not changed.');
+      throw new Error(
+        'Could not map all Spotify songs into local songs. Local playlist was not changed.'
+      );
     }
 
     await playlistsStore.updatePlaylist(props.playlist.id, {
@@ -528,171 +529,170 @@ defineExpose({
   selectedSongs,
   draggableSongs,
   onDragEnd,
+  playlistStats,
 });
 </script>
 
 <template>
-  <div class="playlist-detail">
-    <!-- Header -->
-    <div class="header">
-      <button class="btn-back" @click="emit('back')">
-        ← Back
+  <div class="page-shell playlist-detail">
+    <div class="detail-header">
+      <button type="button" class="btn btn-ghost back-link" @click="emit('back')">
+        <AppIcon name="arrow-left" :size="16" />
+        <span>Back to playlists</span>
       </button>
-      <div class="header-content" :class="{ 'wide-header': isWideScreen }">
-        <div class="header-info">
-          <div>
-            <h2>{{ playlist.name }}</h2>
-            <p v-if="playlist.description" class="description">
-              {{ playlist.description }}
-            </p>
-            <div class="meta">
-              <span>{{ playlistSongs.length }} songs</span>
-              <span>•</span>
-              <span>{{ totalDuration }}</span>
-            </div>
-            <p v-if="playlist.spotifyPlaylistId && showSpotifyIndicators" class="spotify-playlist-id">
-              🎧 Spotify playlist ID: <code>{{ playlist.spotifyPlaylistId }}</code>
-            </p>
+
+      <div class="header-layout" :class="{ 'is-wide': isWideScreen }">
+        <div class="header-main">
+          <h2 class="detail-title">{{ playlist.name }}</h2>
+          <p v-if="playlist.description" class="description">
+            {{ playlist.description }}
+          </p>
+          <div class="header-meta tabular">
+            <span>
+              {{ playlistSongs.length }}
+              {{ playlistSongs.length === 1 ? 'song' : 'songs' }}
+            </span>
+            <span class="meta-duration mono">{{ totalDuration }}</span>
           </div>
-          <div v-if="isWideScreen" class="stat-item majority-class-item">
-            <h5>Majority Class</h5>
-            <p>{{ playlistStats.majorityClass }}</p>
-          </div>
+          <p
+            v-if="playlist.spotifyPlaylistId && showSpotifyIndicators"
+            class="spotify-playlist-id"
+          >
+            <AppIcon name="spotify" :size="14" />
+            <span>Spotify ID:</span>
+            <code class="mono">{{ playlist.spotifyPlaylistId }}</code>
+          </p>
         </div>
 
-        <!-- Stats for Wide Screen -->
         <div v-if="isWideScreen" class="stats-wide">
-          <div class="stat-item">
-            <h5>Tag Usage</h5>
-            <div v-if="playlistStats.tagUsage.length > 0" class="tag-list-wide">
-              <div
+          <div class="stat-block">
+            <h5 class="stat-label">Primary class</h5>
+            <p class="stat-value">{{ playlistStats.majorityClass }}</p>
+          </div>
+
+          <div class="stat-block">
+            <h5 class="stat-label">Weight cues</h5>
+            <div class="weight-summary tabular">
+              <span
+                v-for="(count, category) in playlistStats.weightCounts"
+                :key="category"
+                class="weight-summary-item"
+                :class="getWeightClass(String(category))"
+              >
+                {{ capitalize(String(category)) }} <strong class="mono">{{ count }}</strong>
+              </span>
+            </div>
+          </div>
+
+          <div class="stat-block stat-block-tags">
+            <h5 class="stat-label">Tags used</h5>
+            <div v-if="playlistStats.tagUsage.length > 0" class="tag-summary">
+              <span
                 v-for="tag in playlistStats.tagUsage"
                 :key="tag.id"
                 class="tag-stat"
               >
-                <div class="tag-info">
-                  <span
-                    class="tag-color-dot"
-                    :style="{ backgroundColor: tag.color }"
-                  ></span>
-                  <span>{{ tag.name }}</span>
-                </div>
-                <span class="tag-count" style="padding-left: 0.5rem;">{{ tag.count }}</span>
-              </div>
+                <span class="tag-color-dot" :style="{ backgroundColor: tag.color }"></span>
+                <span>{{ tag.name }}</span>
+                <span class="tag-count mono">{{ tag.count }}</span>
+              </span>
             </div>
-            <p v-else>No tags</p>
-          </div>
-          <div class="stat-item">
-            <h5>Weight Usage</h5>
-            <div class="weight-list-wide">
-              <div
-                v-for="(count, category) in playlistStats.weightCounts"
-                :key="category"
-                class="weight-stat"
-                :class="getWeightClass(category)"
-              >
-                <span>{{ capitalize(category) }}: {{ count }}</span>
-              </div>
-            </div>
+            <p v-else class="stat-muted">No tags assigned</p>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- Stats for Small Screen -->
-    <details v-if="!isWideScreen" class="playlist-stats-container">
-      <summary>View Playlist Stats</summary>
-      <section class="stats-section">
-        <div class="stats-content">
-          <div class="stat-item">
-            <h5>Majority Class</h5>
-            <p>{{ playlistStats.majorityClass }}</p>
+      <details v-if="!isWideScreen" class="playlist-stats-container">
+        <summary>Playlist breakdown</summary>
+        <div class="stats-compact">
+          <div class="stat-block">
+            <h5 class="stat-label">Primary class</h5>
+            <p class="stat-value">{{ playlistStats.majorityClass }}</p>
           </div>
-          <div class="stat-item">
-            <h5>Tag Usage</h5>
-            <div v-if="playlistStats.tagUsage.length > 0" class="tag-list">
-              <div
+          <div class="stat-block">
+            <h5 class="stat-label">Weight cues</h5>
+            <div class="weight-summary tabular">
+              <span
+                v-for="(count, category) in playlistStats.weightCounts"
+                :key="category"
+                class="weight-summary-item"
+                :class="getWeightClass(String(category))"
+              >
+                {{ capitalize(String(category)) }} <strong class="mono">{{ count }}</strong>
+              </span>
+            </div>
+          </div>
+          <div class="stat-block">
+            <h5 class="stat-label">Tags used</h5>
+            <div v-if="playlistStats.tagUsage.length > 0" class="tag-summary">
+              <span
                 v-for="tag in playlistStats.tagUsage"
                 :key="tag.id"
                 class="tag-stat"
               >
-                <div class="tag-info">
-                  <span
-                    class="tag-color-dot"
-                    :style="{ backgroundColor: tag.color }"
-                  ></span>
-                  <span>{{ tag.name }}</span>
-                </div>
-                <span class="tag-count" style="padding-left: 0.5rem;">{{ tag.count }}</span>
-              </div>
+                <span class="tag-color-dot" :style="{ backgroundColor: tag.color }"></span>
+                <span>{{ tag.name }}</span>
+                <span class="tag-count mono">{{ tag.count }}</span>
+              </span>
             </div>
-            <p v-else>No tags used in this playlist.</p>
-          </div>
-          <div class="stat-item">
-            <h5>Weight Usage</h5>
-            <div class="weight-list">
-              <div
-                v-for="(count, category) in playlistStats.weightCounts"
-                :key="category"
-                class="weight-stat"
-                :class="getWeightClass(category)"
-              >
-                <span>{{ capitalize(category) }}: {{ count }}</span>
-              </div>
-            </div>
+            <p v-else class="stat-muted">No tags used in this playlist.</p>
           </div>
         </div>
-      </section>
-    </details>
+      </details>
 
-    <!-- Songs in Playlist -->
-    <section class="section">
       <div v-if="canManageSpotifyPlaylist" class="spotify-sync-action-row">
         <button
-          class="btn btn-spotify-sync"
+          type="button"
+          class="btn btn-spotify btn-spotify-sync"
           @click="openSpotifyUpdateModal"
         >
-          {{ spotifySyncActionLabel }}
+          <AppIcon :name="hasSpotifyPlaylistLink ? 'refresh' : 'spotify'" :size="15" />
+          <span>{{ spotifySyncActionLabel }}</span>
         </button>
         <button
           v-if="canPullFromSpotify"
-          class="btn btn-spotify-pull"
+          type="button"
+          class="btn btn-secondary btn-spotify-pull"
           @click="openSpotifyOverwriteModal"
         >
-          ⬇️ Sync from Spotify (Overwrite Local)
+          <AppIcon name="download" :size="15" />
+          <span>Sync from Spotify (Overwrite Local)</span>
         </button>
       </div>
+    </div>
 
-      <h3>Songs in Playlist</h3>
-
-      <!-- Actions bar -->
-      <div class="actions-bar">
-        <div class="button-group">
+    <!-- Playlist Tracks -->
+    <section class="section">
+      <div class="section-header">
+        <h3 class="section-title">Track order</h3>
+        <div class="actions-inline">
+          <label class="select-all-control" for="select-all">
+            <input id="select-all" v-model="selectAll" type="checkbox" />
+            <span>Select all</span>
+          </label>
           <button
-            class="btn btn-primary"
+            type="button"
+            class="btn btn-secondary btn-small"
+            :disabled="selectedSongs.length === 0"
             @click="snapToTop"
-            :disabled="selectedSongs.length === 0"
           >
-            Snap to Top
+            Snap to top
           </button>
           <button
-            class="btn btn-danger"
-            @click="removeSelectedFromPlaylist"
+            type="button"
+            class="btn btn-danger btn-small"
             :disabled="selectedSongs.length === 0"
+            @click="removeSelectedFromPlaylist"
           >
-            Remove Selected
+            Remove selected
           </button>
         </div>
-        <div class="selection-controls">
-          <input type="checkbox" id="select-all" v-model="selectAll" />
-          <label for="select-all">Select All</label>
-        </div>
       </div>
-      
-      <div v-if="playlistSongs.length === 0" class="empty">
-        <p>No songs in this playlist yet.</p>
+
+      <div v-if="playlistSongs.length === 0" class="state-message">
+        <p>No songs in this playlist yet. Add tracks from your library below.</p>
       </div>
-      
+
       <draggable
         v-else
         v-model="draggableSongs"
@@ -706,66 +706,61 @@ defineExpose({
           <div
             class="song-item"
             :class="{ selected: selectedSongs.includes(song.id!) }"
-            @click="() => {
-              const idx = selectedSongs.indexOf(song.id!);
-              if (idx > -1) {
-                selectedSongs.splice(idx, 1);
-              } else {
-                selectedSongs.push(song.id!);
-              }
-            }"
+            @click="togglePlaylistSong(song.id!)"
           >
-            <div class="handle" @click.stop>⠿</div>
-            <span class="song-number">{{ index + 1 }}</span>
+            <div class="handle" title="Drag to reorder" @click.stop>
+              <AppIcon name="grip" :size="16" />
+            </div>
+            <span class="song-number mono">{{ formatTrackNumber(index) }}</span>
             <div v-if="song.albumArtUrl" class="song-album-art">
               <img :src="song.albumArtUrl" :alt="song.name" />
             </div>
             <div v-else class="song-album-art-placeholder">
-              🎵
+              <AppIcon name="music" :size="16" />
             </div>
             <div class="song-info">
-              <span class="song-name">{{ song.name }}</span>
-              <div class="song-meta">
-                <span>
-                  ⏱️ {{ songsStore.formatDuration(song.durationSeconds) }}
-                </span>
-                <span
-                  v-if="song.usesWeights"
-                  class="weights"
-                  :class="getWeightClass(song.weightCategory)"
-                >
-                  🏋️ {{ capitalize(song.weightCategory) }}
-                </span>
-                <span class="classes">
-                  📚 {{ getClassNames(song) }}
-                </span>
+              <div class="song-title-line">
+                <span class="song-name">{{ song.name }}</span>
                 <span
                   v-if="song.spotifyId && showSpotifyIndicators"
                   class="spotify-link"
                   :title="`Spotify ID: ${song.spotifyId}`"
                 >
-                  🎧 Spotify linked
+                  <AppIcon name="spotify" :size="11" />
+                  <span>Spotify</span>
                 </span>
-                <span class="tags">
-                  🏷️
-                  <span v-if="getTags(song.tagIds).length === 0">No tags</span>
-                  <span
-                    v-for="tag in getTags(song.tagIds)"
-                    :key="tag.id"
-                    class="tag-pill"
-                    :style="{ backgroundColor: tag.color }"
-                  >
-                    {{ tag.name }}
-                  </span>
+              </div>
+              <div class="song-meta">
+                <span
+                  v-if="song.usesWeights"
+                  class="meta-item weights"
+                  :class="getWeightClass(song.weightCategory)"
+                >
+                  <AppIcon name="dumbbell" :size="13" />
+                  <span>{{ capitalize(song.weightCategory) }}</span>
+                </span>
+                <span class="meta-item classes">{{ getClassNames(song) }}</span>
+                <span
+                  v-for="tag in getTags(song.tagIds)"
+                  :key="tag.id"
+                  class="tag-pill"
+                  :style="{ backgroundColor: tag.color }"
+                >
+                  {{ tag.name }}
                 </span>
               </div>
             </div>
+            <span class="song-duration mono">
+              {{ songsStore.formatDuration(song.durationSeconds) }}
+            </span>
             <button
+              type="button"
               class="btn-icon btn-remove"
-              @click.stop="removeFromPlaylist(song.id!)"
               title="Remove from playlist"
+              aria-label="Remove from playlist"
+              @click.stop="removeFromPlaylist(song.id!)"
             >
-              ✕
+              <AppIcon name="x" :size="16" />
             </button>
           </div>
         </template>
@@ -775,93 +770,93 @@ defineExpose({
     <!-- Add Songs Section -->
     <section class="section">
       <div class="section-header">
-        <h3>Add Songs</h3>
-        <div class="button-group">
+        <h3 class="section-title">Add songs</h3>
+        <div class="actions-inline">
           <button
-            class="btn btn-primary"
-            @click="addSelectedToPlaylist"
+            type="button"
+            class="btn btn-primary btn-small"
             :disabled="songsToAdd.length === 0"
+            @click="addSelectedToPlaylist"
           >
-            Add Selected
+            Add selected
           </button>
-          <button class="btn btn-small" @click="emit('add-song')">
-            + New Song
+          <button
+            type="button"
+            class="btn btn-secondary btn-small"
+            @click="emit('add-song')"
+          >
+            <AppIcon name="plus" :size="14" />
+            <span>New song</span>
           </button>
         </div>
       </div>
 
       <SongFilter
         :songs="availableSongs"
-        @update:filtered-songs="songs => filteredAvailableSongs = songs"
-        class="mb-4"
+        @update:filtered-songs="(songs) => (filteredAvailableSongs = songs)"
       />
-      
-      <div v-if="availableSongs.length === 0" class="empty">
-        <p>All songs are already in this playlist, or no songs exist.</p>
+
+      <div v-if="availableSongs.length === 0" class="state-message">
+        <p>All songs are already in this playlist, or no songs exist yet.</p>
       </div>
 
-      <div v-else-if="filteredAvailableSongs.length === 0" class="empty">
+      <div v-else-if="filteredAvailableSongs.length === 0" class="state-message">
         <p>No songs match your current filters.</p>
       </div>
-      
+
       <div v-else class="song-list available">
         <div
           v-for="song in filteredAvailableSongs"
           :key="song.id"
           class="song-item"
           :class="{ selected: songsToAdd.includes(song.id!) }"
-          @click="() => {
-            const idx = songsToAdd.indexOf(song.id!);
-            if (idx > -1) {
-              songsToAdd.splice(idx, 1);
-            } else {
-              songsToAdd.push(song.id!);
-            }
-          }"
+          @click="toggleAddSong(song.id!)"
         >
+          <span class="add-indicator" :class="{ checked: songsToAdd.includes(song.id!) }">
+            <AppIcon v-if="songsToAdd.includes(song.id!)" name="check" :size="14" />
+            <AppIcon v-else name="plus" :size="14" />
+          </span>
           <div v-if="song.albumArtUrl" class="song-album-art">
             <img :src="song.albumArtUrl" :alt="song.name" />
           </div>
           <div v-else class="song-album-art-placeholder">
-            🎵
+            <AppIcon name="music" :size="16" />
           </div>
           <div class="song-info">
-            <span class="song-name">{{ song.name }}</span>
-            <div class="song-meta">
-              <span>
-                ⏱️ {{ songsStore.formatDuration(song.durationSeconds) }}
-              </span>
-              <span
-                v-if="song.usesWeights"
-                class="weights"
-                :class="getWeightClass(song.weightCategory)"
-              >
-                🏋️ {{ capitalize(song.weightCategory) }}
-              </span>
-              <span class="classes">
-                📚 {{ getClassNames(song) }}
-              </span>
+            <div class="song-title-line">
+              <span class="song-name">{{ song.name }}</span>
               <span
                 v-if="song.spotifyId && showSpotifyIndicators"
                 class="spotify-link"
                 :title="`Spotify ID: ${song.spotifyId}`"
               >
-                🎧 Spotify linked
+                <AppIcon name="spotify" :size="11" />
+                <span>Spotify</span>
               </span>
-              <span class="tags">
-                🏷️
-                <span v-if="getTags(song.tagIds).length === 0">No tags</span>
-                <span
-                  v-for="tag in getTags(song.tagIds)"
-                    :key="tag.id"
-                    class="tag-pill"
-                    :style="{ backgroundColor: tag.color }"
-                  >
-                    {{ tag.name }}
-                  </span>
+            </div>
+            <div class="song-meta">
+              <span
+                v-if="song.usesWeights"
+                class="meta-item weights"
+                :class="getWeightClass(song.weightCategory)"
+              >
+                <AppIcon name="dumbbell" :size="13" />
+                <span>{{ capitalize(song.weightCategory) }}</span>
+              </span>
+              <span class="meta-item classes">{{ getClassNames(song) }}</span>
+              <span
+                v-for="tag in getTags(song.tagIds)"
+                :key="tag.id"
+                class="tag-pill"
+                :style="{ backgroundColor: tag.color }"
+              >
+                {{ tag.name }}
               </span>
             </div>
           </div>
+          <span class="song-duration mono">
+            {{ songsStore.formatDuration(song.durationSeconds) }}
+          </span>
         </div>
       </div>
     </section>
@@ -874,8 +869,10 @@ defineExpose({
         aria-live="polite"
       >
         <span class="selected-songs-bubble-count">{{ selectedSongsSummaryLabel }}</span>
-        <span class="selected-songs-bubble-divider">•</span>
-        <span>⏱️ {{ selectedTotalDuration }}</span>
+        <span class="selected-songs-bubble-time mono">
+          <AppIcon name="clock" :size="14" />
+          <span>{{ selectedTotalDuration }}</span>
+        </span>
       </div>
     </transition>
 
@@ -886,12 +883,12 @@ defineExpose({
 
         <div class="spotify-update-counts">
           <div class="spotify-update-count-row">
-            <span>🎧 Linked songs</span>
-            <strong class="count-linked">{{ linkedSongsCount }}</strong>
+            <span>Linked songs</span>
+            <strong class="count-linked mono">{{ linkedSongsCount }}</strong>
           </div>
           <div class="spotify-update-count-row">
-            <span>⚠️ Not linked</span>
-            <strong class="count-unlinked">{{ unlinkedSongsCount }}</strong>
+            <span>Not linked</span>
+            <strong class="count-unlinked mono">{{ unlinkedSongsCount }}</strong>
           </div>
         </div>
 
@@ -899,16 +896,16 @@ defineExpose({
           <button
             type="button"
             class="btn btn-secondary"
-            @click="closeSpotifyUpdateModal"
             :disabled="isUpdatingSpotifyPlaylist"
+            @click="closeSpotifyUpdateModal"
           >
             Cancel
           </button>
           <button
             type="button"
-            class="btn btn-spotify-sync"
-            @click="handleUpdateSpotifyPlaylist"
+            class="btn btn-spotify btn-spotify-sync"
             :disabled="isUpdatingSpotifyPlaylist"
+            @click="handleUpdateSpotifyPlaylist"
           >
             {{ isUpdatingSpotifyPlaylist ? 'Syncing...' : 'Continue' }}
           </button>
@@ -920,23 +917,22 @@ defineExpose({
       <div class="spotify-overwrite-modal">
         <h3>Overwrite local playlist from Spotify?</h3>
         <p>
-          This will <strong>replace the songs and order in this local playlist</strong> with the linked Spotify playlist.
+          This will <strong>replace the songs and order in this local playlist</strong> with the
+          linked Spotify playlist.
         </p>
         <p class="overwrite-warning">
-          ⚠️ Any local songs currently in this playlist but not in Spotify will be removed from this playlist.
-        </p>
-        <p>
-          Your song library is not deleted; only this playlist's contents are overwritten.
+          Any local songs currently in this playlist but not in Spotify will be removed from this
+          playlist. Your song library is not deleted.
         </p>
 
         <div class="spotify-update-counts">
           <div class="spotify-update-count-row">
             <span>Local songs now</span>
-            <strong>{{ playlistSongs.length }}</strong>
+            <strong class="mono">{{ playlistSongs.length }}</strong>
           </div>
           <div class="spotify-update-count-row">
             <span>Spotify source</span>
-            <strong><code>{{ playlist.spotifyPlaylistId }}</code></strong>
+            <strong class="mono">{{ playlist.spotifyPlaylistId }}</strong>
           </div>
         </div>
 
@@ -944,16 +940,16 @@ defineExpose({
           <button
             type="button"
             class="btn btn-secondary"
-            @click="closeSpotifyOverwriteModal"
             :disabled="isSyncingFromSpotify"
+            @click="closeSpotifyOverwriteModal"
           >
             Cancel
           </button>
           <button
             type="button"
-            class="btn btn-spotify-pull"
-            @click="handleOverwriteLocalWithSpotify"
+            class="btn btn-warning btn-spotify-pull"
             :disabled="isSyncingFromSpotify"
+            @click="handleOverwriteLocalWithSpotify"
           >
             {{ isSyncingFromSpotify ? 'Syncing...' : 'Overwrite Local Playlist' }}
           </button>
@@ -964,282 +960,316 @@ defineExpose({
 </template>
 
 <style scoped>
-.playlist-detail {
-  padding: 0 1rem;
+.back-link {
+  padding-left: 0.4rem;
+  margin-bottom: 0.75rem;
 }
 
-/* Header */
-.header {
-  margin-bottom: 2rem;
-  max-width: 1200px;
-  margin-left: auto;
-  margin-right: auto;
+.detail-header {
+  padding-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.header-content.wide-header {
+.header-layout.is-wide {
   display: grid;
-  grid-template-columns: 1fr 2fr;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.85fr);
   gap: 2rem;
-  min-height: 140px;
-}
-.header-content.wide-header .stat-item {
-  min-width: 0; /* Allow content to shrink */
+  align-items: start;
 }
 
-.header-content.wide-header .weight-list-wide {
+.detail-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--color-heading);
+  letter-spacing: -0.025em;
+}
+
+.description {
+  margin: 0.35rem 0 0;
+  color: var(--color-text-light);
+  font-size: 0.9375rem;
+}
+
+.header-meta {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.btn-back {
-  padding: 0.5rem 1rem;
-  margin-bottom: 1rem;
-  background: var(--color-background-soft);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.9rem;
-  transition: background-color 0.2s;
-  color: var(--color-text);
-}
-
-.btn-back:hover {
-  background: var(--color-background-mute);
-}
-
-.header-info {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.header-info h2 {
-  margin-bottom: 0;
-}
-
-.header-info p.description {
-  margin-top: 0;
-  margin-bottom: 0.25rem;
+  align-items: baseline;
+  gap: 1rem;
+  margin-top: 0.6rem;
+  font-size: 0.875rem;
   color: var(--color-text-light);
 }
 
-.header-info .meta {
-  display: flex;
-  gap: 0.25rem;
-  color: var(--color-text-light);
-  font-size: 1rem;
-  font-weight: bold;
+.meta-duration {
+  color: var(--color-heading);
+  font-weight: 600;
 }
 
 .spotify-playlist-id {
-  margin: 0.4rem 0 0;
-  padding-bottom: 0.5rem;
-  color: #1db954;
-  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.6rem 0 0;
+  color: var(--color-spotify);
+  font-size: 0.8125rem;
 }
 
 .spotify-playlist-id code {
   padding: 0.1rem 0.35rem;
-  border-radius: 4px;
-  border: 1px solid #1db954;
-  background: rgba(29, 185, 84, 0.14);
-  color: #1db954;
-}
-
-/* Stats */
-.playlist-stats-container {
-  max-width: 800px;
-  margin: 0 auto 2rem;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 0.5rem 1rem;
-}
-.playlist-stats-container summary {
-  cursor: pointer;
-  font-weight: 500;
-}
-.stats-section {
-  background: var(--color-background-soft);
-  padding: 1rem;
-  border-radius: 8px;
-  margin-top: 1rem;
-}
-.stats-section h4 {
-  margin: 0 0 1rem;
-  color: var(--color-heading);
-}
-.stats-content {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1.5rem;
-}
-.stat-item h5 {
-  margin-top: 0;
-  margin-bottom: 0.1rem;
-  color: var(--color-text);
-}
-.stat-item p,
-.stat-item .tag-list {
-  margin: 0;
-  color: var(--color-text-light);
-}
-.tag-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem; /* Increased gap */
-}
-.tag-stat {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.5rem;
-  background: var(--color-background-mute);
-  border-radius: 4px;
-}
-.tag-info {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.tag-color-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-}
-.tag-count {
-  font-weight: 500;
-  color: var(--color-text);
-}
-
-.weight-list { /* New rule for small screen weight list */
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.weight-stat { /* New rule for weight-stat padding */
-  padding: 0.25rem 0.6rem;
-  background: var(--color-background-mute);
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.weight-stat.weight-light span {
-  font-weight: bold;
-  color: var(--color-success);
-}
-.weight-stat.weight-normal span {
-  font-weight: bold;
-  color: var(--color-warning);
-}
-.weight-stat.weight-heavy span {
-  font-weight: bold;
-  color: var(--color-error);
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-spotify-border);
+  background-color: var(--color-spotify-soft);
+  color: var(--color-spotify);
 }
 
 .stats-wide {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: auto 1fr;
+  gap: 0.9rem 1.75rem;
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--color-border);
 }
 
-.stats-wide .tag-list-wide {
+.stat-block-tags {
+  grid-column: 1 / -1;
+}
+
+.stat-label {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.stat-value {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-heading);
+}
+
+.stat-muted {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.weight-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem; /* Increased gap */
-  max-height: 250px; /* Added max-height */
-  overflow-y: auto; /* Added scroll for overflow */
+  gap: 0.4rem 0.9rem;
+  font-size: 0.8125rem;
 }
 
+.weight-summary-item {
+  color: var(--color-text-light);
+}
+
+.weight-summary-item strong {
+  color: var(--color-heading);
+  margin-left: 0.15rem;
+}
+
+.weight-summary-item.weight-light strong {
+  color: var(--color-success);
+}
+
+.weight-summary-item.weight-normal strong {
+  color: var(--color-warning);
+}
+
+.weight-summary-item.weight-heavy strong {
+  color: var(--color-error);
+}
+
+.tag-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tag-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.18rem 0.5rem;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-background-subtle);
+  border: 1px solid var(--color-border);
+  font-size: 0.75rem;
+  color: var(--color-text);
+}
+
+.tag-color-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.tag-count {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+/* Compact collapsible stats */
+.playlist-stats-container {
+  margin-top: 1rem;
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.65rem;
+}
+
+.playlist-stats-container summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-heading);
+  padding: 0.25rem 0;
+}
+
+.stats-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding-top: 0.75rem;
+}
+
+.spotify-sync-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
 
 /* Sections */
 .section {
-  margin-bottom: 2rem;
-  max-width: 800px;
-  margin-left: auto;
-  margin-right: auto;
+  margin-bottom: 2.25rem;
 }
 
 .section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 1rem;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
 }
 
-.section h3 {
-  margin: 0 0 1rem;
+.section-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
   color: var(--color-heading);
-  font-size: 1.1rem;
 }
 
-.section-header h3 {
-  margin-bottom: 0;
-}
-
-.button-group {
+.actions-inline {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-.empty {
-  padding: 1.5rem;
-  text-align: center;
+.select-all-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-right: 0.35rem;
+  font-size: 0.8125rem;
   color: var(--color-text-light);
-  background: var(--color-background-soft);
-  border-radius: 8px;
+  cursor: pointer;
 }
 
-/* Song list */
+.select-all-control input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--color-primary);
+}
+
+/* Cue-sheet song list */
 .song-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
 }
 
 .song-item {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0.75rem 1rem;
-  background: var(--color-background-soft);
-  border: 1px solid var(--color-border); /* Added border */
-  border-radius: 6px;
-  transition: background-color 0.2s;
-  color: var(--color-text);
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--color-border);
   cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.song-item:last-child {
+  border-bottom: none;
 }
 
 .song-item:hover {
-  background: var(--color-background-mute);
+  background-color: var(--color-background-subtle);
 }
 
 .song-item.selected {
-  background-color: var(--color-primary);
-  border: 3px solid var(--color-primary-hover);
+  background-color: var(--color-primary-soft);
 }
 
-.song-item.selected .song-name {
-  color: var(--color-text-inverted);
-  font-weight: 600;
+.handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  cursor: grab;
+  padding: 0.2rem;
+  flex-shrink: 0;
 }
 
-.song-item.selected .song-meta {
-  color: var(--color-text-inverted);
+.handle:hover {
+  color: var(--color-heading);
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.song-number {
+  width: 24px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  text-align: center;
+  flex-shrink: 0;
 }
 
 .song-item.selected .song-number {
-  color: var(--color-text-inverted);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.add-indicator {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.add-indicator.checked {
+  background-color: var(--color-primary-solid);
+  border-color: var(--color-primary-solid);
+  color: #ffffff;
 }
 
 .song-album-art {
-  width: 50px;
-  height: 50px;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
 }
 
@@ -1250,261 +1280,96 @@ defineExpose({
 }
 
 .song-album-art-placeholder {
-  width: 50px;
-  height: 50px;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background-color: var(--color-background-mute);
+  color: var(--color-text-muted);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.25rem;
-}
-
-.handle {
-  cursor: grab;
-  font-size: 1.2rem;
-  color: var(--color-text-light);
-}
-
-.handle:active {
-  cursor: grabbing;
-}
-
-.song-number {
-  width: 24px;
-  text-align: center;
-  color: var(--color-text-light);
-  font-weight: 500;
 }
 
 .song-info {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
+  gap: 0.2rem;
+}
+
+.song-title-line {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
 }
 
 .song-name {
-  font-weight: 500;
+  font-size: 0.9375rem;
+  font-weight: 600;
   color: var(--color-heading);
-}
-
-.song-meta {
-  font-size: 0.85rem;
-  color: var(--color-text-light);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-}
-
-.song-meta span {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  flex-wrap: wrap;
-}
-
-.spotify-link {
-  padding: 0.1rem 0.4rem;
-  border-radius: 999px;
-  border: 1px solid #1db954;
-  background: rgba(29, 185, 84, 0.14);
-  color: #1db954;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.song-item.selected .spotify-link,
-html.dark .song-list.available .song-item.selected .spotify-link {
-  border-color: currentColor;
-  background: transparent;
-  color: inherit;
-}
-
-.song-meta .tags {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.tag-pill {
-  padding: 0.25rem 0.6rem;
-  border-radius: 12px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--color-text-inverted);
-  display: inline-flex;
-  align-items: center;
-  text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
-}
-
-.weights.weight-light {
-  font-weight: bold;
-  color: var(--color-success);
-}
-.weights.weight-normal {
-  font-weight: bold;
-  color: var(--color-warning);
-}
-.weights.weight-heavy {
-  font-weight: bold;
-  color: var(--color-error);
-}
-
-/* Actions */
-.actions-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-  padding: 0.75rem;
-  background-color: var(--color-background-soft);
-  border-radius: 8px;
-}
-
-.actions-bar .button-group {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.selection-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.selection-controls label {
-  font-size: 0.9rem;
-  color: var(--color-text);
-}
-
-/* Buttons */
-.btn {
-  padding: 0.5rem 1rem;
-  background: var(--color-primary);
-  color: var(--color-text-inverted);
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.9rem;
-  transition: background-color 0.2s;
-}
-
-.btn:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-}
-
-.btn:disabled {
-  background-color: var(--color-background-mute);
-  color: var(--color-text-light);
-  cursor: not-allowed;
-}
-
-.btn-danger {
-  background-color: var(--color-error);
-}
-
-.btn-danger:hover:not(:disabled) {
-  background-color: var(--color-error); /* already a darker version, so use the same variable */
-}
-
-.btn-secondary {
-  background-color: var(--color-background-mute);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-}
-
-.btn-secondary:hover {
-  background-color: var(--color-border-hover);
-}
-
-.btn-spotify-sync {
-  background-color: #1db954;
-  color: #ffffff;
-}
-
-.btn-spotify-sync:hover:not(:disabled) {
-  background-color: #18a44a;
-}
-
-.btn-spotify-pull {
-  background-color: var(--color-warning);
-  color: #ffffff;
-}
-
-.btn-spotify-pull:hover:not(:disabled) {
-  filter: brightness(0.95);
-}
-
-.btn-small {
-  padding: 0.4rem 0.8rem;
-  font-size: 0.85rem;
-}
-
-.btn-icon {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  font-size: 1rem;
-  transition: background-color 0.2s;
-}
-
-.btn-add {
-  color: var(--color-success);
-  font-size: 1.2rem;
-  font-weight: bold;
-}
-
-.btn-add:hover {
-  background: var(--color-background-mute);
-}
-
-.btn-remove {
-  color: var(--color-error);
-}
-
-.btn-remove:hover {
-  background: var(--color-background-mute);
-}
-
-.selected-songs-bubble {
-  position: fixed;
-  right: 1rem;
-  bottom: 1rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.65rem 0.9rem;
-  border-radius: 999px;
-  border: 1px solid var(--color-primary-hover);
-  background: var(--color-primary);
-  color: var(--color-text-inverted);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2);
-  font-size: 0.9rem;
-  font-weight: 600;
-  z-index: 1100;
-}
-
-.selected-songs-bubble-count {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.selected-songs-bubble-divider {
-  opacity: 0.8;
+.song-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  font-size: 0.75rem;
+  color: var(--color-text-light);
+}
+
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.weights {
+  font-weight: 600;
+}
+
+.song-duration {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-heading);
+  flex-shrink: 0;
+  padding-left: 0.5rem;
+}
+
+/* Selection floating bar */
+.selected-songs-bubble {
+  position: fixed;
+  right: 1.25rem;
+  bottom: calc(var(--footer-height) + 0.75rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.65rem 1rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-heading);
+  color: var(--color-surface);
+  box-shadow: var(--shadow-float);
+  font-size: 0.875rem;
+  font-weight: 600;
+  z-index: 100;
+}
+
+.selected-songs-bubble-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  opacity: 0.9;
 }
 
 .selection-bubble-fade-enter-active,
 .selection-bubble-fade-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
 .selection-bubble-fade-enter-from,
@@ -1513,96 +1378,47 @@ html.dark .song-list.available .song-item.selected .spotify-link {
   transform: translateY(8px);
 }
 
-/* Available songs styling */
-.song-list.available .song-item {
-  background: var(--color-background-soft);
-  border: 1px solid var(--color-border);
+/* Spotify modals */
+.spotify-update-modal h3,
+.spotify-overwrite-modal h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+  padding-right: 2rem;
 }
 
-.song-list.available .song-item:hover {
-  border-color: var(--color-primary);
-}
-
-.song-list.available .song-item.selected {
-  background-color: var(--color-primary);
-  border: 3px solid var(--color-primary-hover);
-}
-
-.song-list.available .song-item.selected .song-name {
-  color: var(--color-text-inverted);
-  font-weight: 600;
-}
-
-.song-list.available .song-item.selected .song-meta {
-  color: var(--color-text-inverted);
-}
-
-.song-list.available .song-item.selected .song-meta span {
-  color: var(--color-text-inverted);
-}
-
-/* Dark mode override for selected items - more subtle */
-html.dark .song-list.available .song-item.selected {
-  background-color: rgba(52, 152, 219, 0.3);
-  border: 3px solid var(--color-primary);
-}
-
-html.dark .song-list.available .song-item.selected .song-name {
-  color: var(--color-heading);
-  font-weight: 600;
-}
-
-html.dark .song-list.available .song-item.selected .song-meta {
-  color: var(--color-text);
-}
-
-html.dark .song-list.available .song-item.selected .song-meta span {
-  color: var(--color-text);
-}
-
-.song-list.available .song-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.spotify-sync-action-row {
-  display: flex;
-  justify-content: flex-start;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  margin: 0 0 1rem;
-}
-
-.spotify-update-modal h3 {
-  margin: 0 0 0.75rem;
-  color: var(--color-heading);
-}
-
-.spotify-update-modal p {
-  margin: 0 0 1rem;
+.spotify-update-modal p,
+.spotify-overwrite-modal p {
+  margin: 0 0 0.85rem;
+  font-size: 0.875rem;
   color: var(--color-text-light);
+  line-height: 1.5;
+}
+
+.overwrite-warning {
+  color: var(--color-warning);
+  font-weight: 500;
 }
 
 .spotify-update-counts {
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 0.75rem;
-  margin-bottom: 1rem;
-  background: var(--color-background-soft);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  padding: 0.75rem 0;
+  margin-bottom: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.875rem;
 }
 
 .spotify-update-count-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-}
-
-.spotify-update-count-row + .spotify-update-count-row {
-  margin-top: 0.5rem;
+  gap: 1rem;
 }
 
 .count-linked {
-  color: #1db954;
+  color: var(--color-spotify);
 }
 
 .count-unlinked {
@@ -1615,17 +1431,42 @@ html.dark .song-list.available .song-item.selected .song-meta span {
   gap: 0.5rem;
 }
 
-.spotify-overwrite-modal h3 {
-  margin: 0 0 0.75rem;
-  color: var(--color-heading);
-}
+@media (max-width: 768px) {
+  .detail-title {
+    font-size: 1.4rem;
+  }
 
-.spotify-overwrite-modal p {
-  margin: 0 0 1rem;
-  color: var(--color-text-light);
-}
+  .song-item {
+    gap: 0.45rem;
+    padding: 0.6rem 0.55rem;
+  }
 
-.overwrite-warning {
-  color: var(--color-warning);
+  .song-number {
+    width: 18px;
+    font-size: 0.75rem;
+  }
+
+  .song-name {
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  .song-album-art,
+  .song-album-art-placeholder {
+    width: 34px;
+    height: 34px;
+  }
+
+  .btn-remove {
+    width: 28px;
+    height: 28px;
+  }
+
+  .selected-songs-bubble {
+    left: 1rem;
+    right: 1rem;
+    justify-content: space-between;
+    bottom: calc(var(--bottom-nav-height) + 38px + 0.75rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 </style>
