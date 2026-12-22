@@ -76,6 +76,7 @@
   --content-max: 960px;
   --nav-height: 58px;
   --bottom-nav-height: 64px;
+  --footer-height: 44px;
 
   font-family: var(--font-sans);
   line-height: 1.45;

@@ -45,7 +45,7 @@ const statusClass = computed(() => `sync-status sync-status--${syncStatusStore.s
 <style scoped>
 .sync-status {
   position: fixed;
-  bottom: 1rem;
+  bottom: calc(var(--footer-height) + 0.75rem);
   left: 1rem;
   display: inline-flex;
   align-items: center;
@@ -104,7 +104,7 @@ const statusClass = computed(() => `sync-status sync-status--${syncStatusStore.s
 
 @media (max-width: 768px) {
   .sync-status {
-    bottom: calc(var(--bottom-nav-height) + 0.75rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--bottom-nav-height) + 38px + 0.75rem + env(safe-area-inset-bottom, 0px));
     left: 0.75rem;
     font-size: 0.75rem;
     padding: 0.35rem 0.6rem;

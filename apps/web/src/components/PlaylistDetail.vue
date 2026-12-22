@@ -1346,7 +1346,7 @@ defineExpose({
 .selected-songs-bubble {
   position: fixed;
   right: 1.25rem;
-  bottom: 1.25rem;
+  bottom: calc(var(--footer-height) + 0.75rem);
   display: inline-flex;
   align-items: center;
   gap: 0.9rem;
@@ -1466,7 +1466,7 @@ defineExpose({
     left: 1rem;
     right: 1rem;
     justify-content: space-between;
-    bottom: calc(var(--bottom-nav-height) + 0.75rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--bottom-nav-height) + 38px + 0.75rem + env(safe-area-inset-bottom, 0px));
   }
 }
 </style>

@@ -291,15 +291,20 @@ function handleCancel() {
 }
 
 .app-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
   margin-top: auto;
+  height: var(--footer-height);
   border-top: 1px solid var(--color-border);
-  background-color: var(--color-background);
+  background-color: var(--color-surface);
 }
 
 .footer-inner {
   max-width: var(--content-max);
+  height: 100%;
   margin: 0 auto;
-  padding: 0.85rem 1.25rem;
+  padding: 0 1.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -317,15 +322,17 @@ function handleCancel() {
 
 @media (max-width: 768px) {
   .app-main {
-    padding: 1rem 0 calc(var(--bottom-nav-height) + 1.5rem + env(safe-area-inset-bottom, 0px));
+    padding: 1rem 0 1.5rem;
   }
 
   .app-footer {
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
     margin-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+    height: 38px;
   }
 
   .footer-inner {
-    padding: 0.75rem 1rem;
+    padding: 0 1rem;
     font-size: 0.75rem;
   }
 }
