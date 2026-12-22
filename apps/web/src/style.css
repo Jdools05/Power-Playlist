@@ -18,6 +18,8 @@
   --color-success: #2ecc71;
   --color-warning: #f39c12;
   --color-error: #e74c3c;
+  --color-disabled: #cbd5e1;
+  --color-disabled-text: #475569;
 
   font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
   line-height: 1.5;
@@ -52,6 +54,8 @@ html.dark {
   --color-success: #27ae60;
   --color-warning: #d68910;
   --color-error: #c0392b;
+  --color-disabled: #3f4650;
+  --color-disabled-text: #9aa4b2;
 }
 
 a {

@@ -24,8 +24,16 @@ import axios from 'axios';
 import * as spotifyService from './spotifyService.js';
 import * as spotifyTokenService from './spotifyTokenService.js';
 
-// Mock dependencies
+// Mock dependencies (mock db before spotifyTokenService evaluates it)
 vi.mock('axios');
+vi.mock('../db.js', () => ({
+  prisma: {
+    user: {
+      findUnique: vi.fn(),
+      update: vi.fn(),
+    },
+  },
+}));
 vi.mock('./spotifyTokenService.js');
 
 const mockUserId = 'test-user-id';
@@ -74,7 +82,7 @@ describe('Spotify Service', () => {
 
       vi.mocked(axios.get).mockResolvedValue(mockResponse);
 
-      const result = await spotifyService.searchTracks(mockUserId, 'test query', 20, 0);
+      const result = await spotifyService.searchTracks(mockUserId, 'test query', 10, 0);
 
       expect(result).toEqual({
         tracks: [
@@ -100,15 +108,15 @@ describe('Spotify Service', () => {
         'https://api.spotify.com/v1/search',
         {
           headers: { Authorization: `Bearer ${mockAccessToken}` },
-          params: { q: 'test query', type: 'track', limit: 20, offset: 0 },
+          params: { q: 'test query', type: 'track', limit: 10, offset: 0 },
         }
       );
     });
 
-    it('should enforce max limit of 50', async () => {
+    it('should enforce max limit of 10', async () => {
       const mockResponse = {
         data: {
-          tracks: { items: [], total: 0, limit: 50, offset: 0 },
+          tracks: { items: [], total: 0, limit: 10, offset: 0 },
         },
       };
 
@@ -119,7 +127,7 @@ describe('Spotify Service', () => {
       expect(axios.get).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          params: expect.objectContaining({ limit: 50 }),
+          params: expect.objectContaining({ limit: 10 }),
         })
       );
     });
@@ -285,8 +293,11 @@ describe('Spotify Service', () => {
         isAxiosError: true,
       });
 
-      await expect(spotifyService.searchTracks(mockUserId, 'test', 20, 0))
-        .rejects.toThrow('Spotify authentication failed. Please reconnect your account.');
+      await expect(spotifyService.searchTracks(mockUserId, 'test', 10, 0))
+        .rejects.toMatchObject({
+          message: 'Spotify authentication failed. Please reconnect your account.',
+          statusCode: 401,
+        });
     });
 
     it('should throw user-friendly error for 403 Forbidden', async () => {
@@ -296,7 +307,10 @@ describe('Spotify Service', () => {
       });
 
       await expect(spotifyService.getTrack(mockUserId, 'track1'))
-        .rejects.toThrow('Access to this Spotify resource is forbidden.');
+        .rejects.toMatchObject({
+          message: 'Access to this Spotify resource is forbidden.',
+          statusCode: 403,
+        });
     });
 
     it('should throw user-friendly error for 404 Not Found', async () => {
@@ -306,103 +320,160 @@ describe('Spotify Service', () => {
       });
 
       await expect(spotifyService.getTrack(mockUserId, 'invalid-track'))
-        .rejects.toThrow('Spotify resource not found.');
+        .rejects.toMatchObject({
+          message: 'Spotify resource not found.',
+          statusCode: 404,
+        });
     });
 
     it('should throw error after max retries for 429 Rate Limit', async () => {
-      vi.mocked(axios.get).mockRejectedValue({
-        response: { status: 429, headers: {}, data: 'Rate Limited' },
-        isAxiosError: true,
-      });
+      vi.useFakeTimers();
+      try {
+        vi.mocked(axios.get).mockRejectedValue({
+          response: { status: 429, headers: {}, data: 'Rate Limited' },
+          isAxiosError: true,
+        });
 
-      await expect(spotifyService.searchTracks(mockUserId, 'test', 20, 0))
-        .rejects.toThrow('Spotify rate limit exceeded. Please try again later.');
+        const promise = spotifyService.searchTracks(mockUserId, 'test', 10, 0);
+        const assertion = expect(promise).rejects.toMatchObject({
+          message: 'Spotify rate limit exceeded. Please try again later.',
+          statusCode: 429,
+        });
+        await vi.runAllTimersAsync();
+        await assertion;
 
-      // Should retry 3 times + initial call = 4 total calls
-      expect(axios.get).toHaveBeenCalledTimes(4);
+        // Should retry 3 times + initial call = 4 total calls
+        expect(axios.get).toHaveBeenCalledTimes(4);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('should throw error after max retries for 5xx Server Error', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.mocked(axios.get).mockRejectedValue({
+          response: { status: 503, data: 'Service Unavailable' },
+          isAxiosError: true,
+        });
+
+        const promise = spotifyService.searchTracks(mockUserId, 'test', 10, 0);
+        const assertion = expect(promise).rejects.toMatchObject({
+          message: 'Spotify service is temporarily unavailable. Please try again later.',
+          statusCode: 502,
+        });
+        await vi.runAllTimersAsync();
+        await assertion;
+
+        // Should retry 3 times + initial call = 4 total calls
+        expect(axios.get).toHaveBeenCalledTimes(4);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('should extract nested Spotify error messages instead of [object Object]', async () => {
       vi.mocked(axios.get).mockRejectedValue({
-        response: { status: 503, data: 'Service Unavailable' },
+        response: { status: 400, data: { error: { message: 'Invalid search query' } } },
         isAxiosError: true,
       });
 
-      await expect(spotifyService.searchTracks(mockUserId, 'test', 20, 0))
-        .rejects.toThrow('Spotify service is temporarily unavailable. Please try again later.');
-
-      // Should retry 3 times + initial call = 4 total calls
-      expect(axios.get).toHaveBeenCalledTimes(4);
+      await expect(spotifyService.searchTracks(mockUserId, 'test', 10, 0))
+        .rejects.toMatchObject({
+          message: 'Spotify request failed: Invalid search query',
+          statusCode: 400,
+        });
     });
   });
 
   describe('Retry Logic', () => {
     it('should retry on 429 with exponential backoff', async () => {
-      let callCount = 0;
-      vi.mocked(axios.get).mockImplementation(async () => {
-        callCount++;
-        if (callCount < 3) {
-          throw {
-            response: { status: 429, headers: {}, data: 'Rate Limited' },
-            isAxiosError: true,
+      vi.useFakeTimers();
+      try {
+        let callCount = 0;
+        vi.mocked(axios.get).mockImplementation(async () => {
+          callCount++;
+          if (callCount < 3) {
+            throw {
+              response: { status: 429, headers: {}, data: 'Rate Limited' },
+              isAxiosError: true,
+            };
+          }
+          return {
+            data: {
+              tracks: { items: [], total: 0, limit: 10, offset: 0 },
+            },
           };
-        }
-        return {
-          data: {
-            tracks: { items: [], total: 0, limit: 20, offset: 0 },
-          },
-        };
-      });
+        });
 
-      const result = await spotifyService.searchTracks(mockUserId, 'test', 20, 0);
+        const promise = spotifyService.searchTracks(mockUserId, 'test', 10, 0);
+        await vi.runAllTimersAsync();
+        const result = await promise;
 
-      expect(result.tracks).toHaveLength(0);
-      expect(callCount).toBe(3);
+        expect(result.tracks).toHaveLength(0);
+        expect(callCount).toBe(3);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('should respect Retry-After header from 429 response', async () => {
-      vi.mocked(axios.get)
-        .mockRejectedValueOnce({
-          response: {
-            status: 429,
-            headers: { 'retry-after': '2' }, // 2 seconds
-            data: 'Rate Limited',
-          },
-          isAxiosError: true,
-        })
-        .mockResolvedValueOnce({
-          data: {
-            tracks: { items: [], total: 0, limit: 20, offset: 0 },
-          },
-        });
+      vi.useFakeTimers();
+      try {
+        vi.mocked(axios.get)
+          .mockRejectedValueOnce({
+            response: {
+              status: 429,
+              headers: { 'retry-after': '2' }, // 2 seconds
+              data: 'Rate Limited',
+            },
+            isAxiosError: true,
+          })
+          .mockResolvedValueOnce({
+            data: {
+              tracks: { items: [], total: 0, limit: 10, offset: 0 },
+            },
+          });
 
-      const result = await spotifyService.searchTracks(mockUserId, 'test', 20, 0);
+        const promise = spotifyService.searchTracks(mockUserId, 'test', 10, 0);
+        await vi.runAllTimersAsync();
+        const result = await promise;
 
-      expect(result.tracks).toHaveLength(0);
-      expect(axios.get).toHaveBeenCalledTimes(2);
+        expect(result.tracks).toHaveLength(0);
+        expect(axios.get).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('should retry on 5xx errors with exponential backoff', async () => {
-      let callCount = 0;
-      vi.mocked(axios.get).mockImplementation(async () => {
-        callCount++;
-        if (callCount < 2) {
-          throw {
-            response: { status: 500, data: 'Internal Server Error' },
-            isAxiosError: true,
+      vi.useFakeTimers();
+      try {
+        let callCount = 0;
+        vi.mocked(axios.get).mockImplementation(async () => {
+          callCount++;
+          if (callCount < 2) {
+            throw {
+              response: { status: 500, data: 'Internal Server Error' },
+              isAxiosError: true,
+            };
+          }
+          return {
+            data: {
+              tracks: { items: [], total: 0, limit: 10, offset: 0 },
+            },
           };
-        }
-        return {
-          data: {
-            tracks: { items: [], total: 0, limit: 20, offset: 0 },
-          },
-        };
-      });
+        });
 
-      const result = await spotifyService.searchTracks(mockUserId, 'test', 20, 0);
+        const promise = spotifyService.searchTracks(mockUserId, 'test', 10, 0);
+        await vi.runAllTimersAsync();
+        const result = await promise;
 
-      expect(result.tracks).toHaveLength(0);
-      expect(callCount).toBe(2);
+        expect(result.tracks).toHaveLength(0);
+        expect(callCount).toBe(2);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

@@ -1,5 +1,35 @@
 import { FastifyInstance } from 'fastify';
 import * as spotifyService from '../services/spotifyService.js';
+import { SpotifyApiError } from '../services/spotifyService.js';
+import { SpotifyTokenError } from '../services/spotifyTokenService.js';
+
+function sendSpotifyError(
+  fastify: FastifyInstance,
+  reply: any,
+  endpoint: string,
+  error: unknown,
+  fallbackMessage: string,
+  forbiddenOverride?: string
+) {
+  let statusCode = 500;
+  let code = 'spotify_error';
+  let message = fallbackMessage;
+
+  if (error instanceof SpotifyTokenError || error instanceof SpotifyApiError) {
+    statusCode = error.statusCode;
+    code = error.code;
+    message = statusCode === 403 && forbiddenOverride ? forbiddenOverride : error.message;
+  } else if (error instanceof Error && error.message) {
+    message = fallbackMessage;
+  }
+
+  fastify.log.error(
+    { err: error, endpoint, statusCode, code },
+    `Spotify route error: ${endpoint}`
+  );
+
+  return reply.code(statusCode).send({ error: message, code });
+}
 
 export function registerSpotifyRoutes(
   fastify: FastifyInstance,
@@ -18,7 +48,7 @@ export function registerSpotifyRoutes(
     preHandler: ensureAuthenticated,
   }, async (request, reply) => {
     try {
-      const { q, limit = 20, offset = 0 } = request.query as {
+      const { q, limit = 10, offset = 0 } = request.query as {
         q?: string;
         limit?: number;
         offset?: number;
@@ -37,9 +67,8 @@ export function registerSpotifyRoutes(
       );
 
       return results;
-    } catch (error: any) {
-      console.error('Error searching tracks:', error);
-      return reply.code(500).send({ error: error.message || 'Failed to search tracks' });
+    } catch (error: unknown) {
+      return sendSpotifyError(fastify, reply, '/spotify/search/tracks', error, 'Failed to search Spotify tracks.');
     }
   });
 
@@ -53,9 +82,8 @@ export function registerSpotifyRoutes(
       
       const track = await spotifyService.getTrack(userId, id);
       return track;
-    } catch (error: any) {
-      console.error('Error getting track:', error);
-      return reply.code(500).send({ error: error.message || 'Failed to get track' });
+    } catch (error: unknown) {
+      return sendSpotifyError(fastify, reply, '/spotify/tracks/:id', error, 'Failed to load Spotify track details.');
     }
   });
 
@@ -69,9 +97,8 @@ export function registerSpotifyRoutes(
       
       const features = await spotifyService.getAudioFeatures(userId, id);
       return features;
-    } catch (error: any) {
-      console.error('Error getting audio features:', error);
-      return reply.code(500).send({ error: error.message || 'Failed to get audio features' });
+    } catch (error: unknown) {
+      return sendSpotifyError(fastify, reply, '/spotify/audio-features/:id', error, 'Failed to load Spotify audio features.');
     }
   });
 
@@ -93,9 +120,8 @@ export function registerSpotifyRoutes(
       );
 
       return results;
-    } catch (error: any) {
-      console.error('Error getting saved tracks:', error);
-      return reply.code(500).send({ error: error.message || 'Failed to get saved tracks' });
+    } catch (error: unknown) {
+      return sendSpotifyError(fastify, reply, '/spotify/me/tracks', error, 'Failed to load Spotify saved tracks.');
     }
   });
 
@@ -117,9 +143,8 @@ export function registerSpotifyRoutes(
       );
 
       return results;
-    } catch (error: any) {
-      console.error('Error getting playlists:', error);
-      return reply.code(500).send({ error: error.message || 'Failed to get playlists' });
+    } catch (error: unknown) {
+      return sendSpotifyError(fastify, reply, '/spotify/me/playlists', error, 'Failed to load Spotify playlists.');
     }
   });
 
@@ -143,17 +168,15 @@ export function registerSpotifyRoutes(
       );
 
       return results;
-    } catch (error: any) {
-      console.error('Error getting playlist tracks:', error);
-      
-      // Handle specific Spotify errors
-      if (error.message?.includes('forbidden') || error.message?.includes('403')) {
-        return reply.code(403).send({ 
-          error: 'This playlist is not accessible. It may be private or you may not have permission to view it.' 
-        });
-      }
-      
-      return reply.code(500).send({ error: error.message || 'Failed to get playlist tracks' });
+    } catch (error: unknown) {
+      return sendSpotifyError(
+        fastify,
+        reply,
+        '/spotify/playlists/:id/tracks',
+        error,
+        'Failed to load Spotify playlist tracks.',
+        'This playlist is not accessible. It may be private or you may not have permission to view it.'
+      );
     }
   });
 
@@ -186,9 +209,8 @@ export function registerSpotifyRoutes(
           playlistId: createResult.playlistId,
           updatedTrackCount: orderedTrackIds.length,
         };
-      } catch (error: any) {
-        console.error('Error creating Spotify playlist:', error);
-        return reply.code(500).send({ error: error.message || 'Failed to create Spotify playlist' });
+      } catch (error: unknown) {
+        return sendSpotifyError(fastify, reply, 'POST /spotify/playlists', error, 'Failed to create Spotify playlist.');
       }
     }
   );
@@ -214,16 +236,15 @@ export function registerSpotifyRoutes(
           snapshotId: result.snapshotId,
           updatedTrackCount: trackIds.length,
         };
-      } catch (error: any) {
-        console.error('Error updating Spotify playlist items:', error);
-
-        if (error.message?.includes('forbidden') || error.message?.includes('403')) {
-          return reply.code(403).send({
-            error: 'This playlist cannot be modified. Make sure it is yours or you have edit access.',
-          });
-        }
-
-        return reply.code(500).send({ error: error.message || 'Failed to update Spotify playlist' });
+      } catch (error: unknown) {
+        return sendSpotifyError(
+          fastify,
+          reply,
+          'PUT /spotify/playlists/:id/items',
+          error,
+          'Failed to update Spotify playlist.',
+          'This playlist cannot be modified. Make sure it is yours or you have edit access.'
+        );
       }
     }
   );

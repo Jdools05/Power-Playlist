@@ -30,9 +30,9 @@ power-playlist/
 
 **`apps/api`** - Backend API
 - Fastify framework
-- TypeScript
-- Health check endpoint at `/health`
-- Ready for Spotify integration and future features
+- TypeScript + Prisma (PostgreSQL)
+- Google OAuth session authentication + Spotify OAuth & Web API integration
+- Health check endpoint at `/health` (internal probe)
 
 ### Packages
 
@@ -214,17 +214,28 @@ The web app maintains its offline-first functionality:
 
 ### Working on the API
 
-The API is minimal and extensible:
-- Fastify for fast HTTP server
-- Ready for Spotify OAuth integration
-- No database yet (will be added when needed)
+The API handles:
+- Google OAuth session authentication and user preferences (`/api/me`, `/api/me/preferences`)
+- PostgreSQL persistence via Prisma for songs, playlists, classes, tags, and users
+- Offline-to-online sync (`/api/sync`, `/api/data`) with user-scoped ID remapping
+- Spotify OAuth, token refresh/revocation cleanup, track search, playlist import, and playlist export (`/api/auth/spotify*`, `/api/spotify/*`)
 
-## 🎯 Future Enhancements
+## 🧪 Testing & CI
 
-- Spotify OAuth integration in the API
-- Database for persisting user data server-side
-- Real-time sync between frontend and backend
-- User authentication
+Run unit tests for the web app and API:
+
+```bash
+npx --workspace=@power-playlist/web vitest run
+npm run test --workspace=@power-playlist/api
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) builds all packages and runs both test suites on pushes and pull requests to `main` and `develop`.
+
+## 🎯 Backlog / Future Enhancements
+
+- Collaborative playlist scenarios
+- Personalized Spotify recommendations
+- Offline audio-feature metadata enhancements
 - Shared validation schemas (Zod or similar)
 
 ## 📄 License

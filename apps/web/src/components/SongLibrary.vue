@@ -6,7 +6,7 @@
 -->
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useSongsStore, useClassesStore, useTagsStore, useAuthStore, useSpotifyStore } from '../stores';
+import { useSongsStore, useClassesStore, useTagsStore, useAuthStore, useSpotifyStore, useNotificationsStore } from '../stores';
 import type { Song, WeightCategory, Tag } from 'shared';
 import SongFilter from './SongFilter.vue';
 import BulkSongEditModal from './BulkSongEditModal.vue';
@@ -23,6 +23,7 @@ const classesStore = useClassesStore();
 const tagsStore = useTagsStore();
 const authStore = useAuthStore();
 const spotifyStore = useSpotifyStore();
+const notificationsStore = useNotificationsStore();
 
 const filteredSongs = ref<Song[]>([]);
 const isBulkEditMode = ref(false);
@@ -147,15 +148,21 @@ function closeBulkEditModal() {
 async function applyBulkEdit(payload: BulkSongEditInput) {
   if (selectedSongCount.value === 0) return;
 
+  const count = selectedSongCount.value;
   isBulkUpdating.value = true;
 
   try {
     await songsStore.bulkEditSongs(selectedSongIds.value, payload);
+    notificationsStore.showNotification(
+      `Updated ${count} song${count === 1 ? '' : 's'} successfully`,
+      'success'
+    );
     showBulkEditModal.value = false;
     isBulkEditMode.value = false;
     selectedSongIds.value = [];
   } catch (error) {
     console.error('Failed to bulk edit songs:', error);
+    notificationsStore.showNotification('Failed to bulk edit songs. Please try again.', 'error');
   } finally {
     isBulkUpdating.value = false;
   }

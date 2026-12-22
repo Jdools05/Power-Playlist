@@ -22,27 +22,50 @@ export const useAuthStore = defineStore('auth', () => {
     const classesStore = useClassesStore();
     const tagsStore = useTagsStore();
 
-    // Sync local data with the server
+    // Load current IndexedDB data before syncing so offline/signed-out changes aren't missed
+    await Promise.all([
+      songsStore.loadAll(),
+      playlistsStore.loadPlaylists(),
+      classesStore.loadClasses(),
+      tagsStore.loadTags(),
+    ]);
+
+    // Sync local data with the server (flag as offlineSync so unsynced local IDs are remapped safely)
     const payload = {
+      offlineSync: true,
       songs: songsStore.songs,
       playlists: playlistsStore.playlists,
       classes: classesStore.classes,
       tags: tagsStore.tags,
     };
 
-    try {
-      await fetch(`${API_BASE_URL}/sync`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify(payload),
-      });
-    } catch (e) {
-      console.error('Failed to sync data with server', e);
-      syncStatusStore.endSync(false, 'Failed to sync data with server');
-      return;
+    const hasLocalData =
+      payload.songs.length > 0 ||
+      payload.playlists.length > 0 ||
+      payload.classes.length > 0 ||
+      payload.tags.length > 0;
+
+    if (hasLocalData) {
+      try {
+        const syncResponse = await fetch(`${API_BASE_URL}/sync`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          credentials: 'include',
+          body: JSON.stringify(payload),
+        });
+
+        if (!syncResponse.ok) {
+          console.error('Failed to sync local data with server:', syncResponse.status, syncResponse.statusText);
+          syncStatusStore.endSync(false, 'Failed to sync local changes; local data preserved.');
+          return;
+        }
+      } catch (e) {
+        console.error('Failed to sync data with server', e);
+        syncStatusStore.endSync(false, 'Failed to sync data with server');
+        return;
+      }
     }
 
     // Fetch latest data from the server
@@ -54,15 +77,18 @@ export const useAuthStore = defineStore('auth', () => {
         credentials: 'include',
       });
 
+      if (!response.ok) {
+        console.error('Failed to fetch data from server:', response.status, response.statusText);
+        syncStatusStore.endSync(false, 'Failed to fetch data from server');
+        return;
+      }
+
       if (response.ok) {
         const data = await response.json();
         
-        // Clear local data
-        await songsStore.clear();
-        await playlistsStore.clear();
-
-        // Bulk add new data
+        // Bulk replace local data (classes/tags/songs/playlists)
         await songsStore.bulkAdd({ songs: data.songs });
+        await playlistsStore.clear();
         await playlistsStore.bulkAdd(data.playlists);
         await classesStore.bulkAdd(data.classes);
         await tagsStore.bulkAdd(data.tags);
@@ -189,6 +215,18 @@ export const useAuthStore = defineStore('auth', () => {
       if (response.ok) {
         user.value = null;
         isAuthenticated.value = false;
+        try {
+          const { db } = await import('../db');
+          await Promise.all([
+            db.songs.clear(),
+            db.playlists.clear(),
+            db.exerciseClasses.clear(),
+            db.tags.clear(),
+            db.syncPatches.clear(),
+          ]);
+        } catch (clearError) {
+          console.error('Failed to clear local data on logout:', clearError);
+        }
         // Redirect to home page after successful logout
         window.location.href = '/';
       } else {

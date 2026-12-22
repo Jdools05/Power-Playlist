@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared package
+        run: npm run build:shared
+
+      - name: Run web tests
+        run: npx --workspace=@power-playlist/web vitest run
+
+      - name: Generate Prisma client
+        run: npx --workspace=@power-playlist/api prisma generate
+
+      - name: Run API tests
+        run: npm run test --workspace=@power-playlist/api
+
+      - name: Build web and API
+        run: npm run build:web && npm run build:api

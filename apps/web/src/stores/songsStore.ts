@@ -76,7 +76,10 @@ export const useSongsStore = defineStore('songs', () => {
   /**
    * Add a new song to the database and store.
    */
-  async function addSong(input: CreateSongInput): Promise<number | undefined> {
+  async function addSong(
+    input: CreateSongInput,
+    options?: { skipSync?: boolean }
+  ): Promise<number | undefined> {
     const syncStatusStore = useSyncStatusStore();
     error.value = null;
     
@@ -99,8 +102,8 @@ export const useSongsStore = defineStore('songs', () => {
       });
       await loadSongs();
       
-      // Sync to server if authenticated
-      if (authStore.isAuthenticated) {
+      // Sync to server if authenticated (skipped during bulk imports which sync once at the end)
+      if (authStore.isAuthenticated && !options?.skipSync) {
         syncStatusStore.startSync();
         syncToServer()
           .then(() => syncStatusStore.endSync(true))
@@ -333,7 +336,14 @@ export const useSongsStore = defineStore('songs', () => {
       });
 
       if (!response.ok) {
-        throw new Error(`Sync failed: ${response.statusText}`);
+        let serverMessage = '';
+        try {
+          const errData = await response.json();
+          serverMessage = errData?.message || errData?.error || '';
+        } catch {
+          // ignore non-JSON body
+        }
+        throw new Error(serverMessage || `Sync failed (HTTP ${response.status})`);
       }
 
       // Fetch updated data from server

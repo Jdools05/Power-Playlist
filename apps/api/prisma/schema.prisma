@@ -14,7 +14,7 @@ model User {
   name      String
   email     String   @unique
   avatarUrl String?
-  darkMode  Boolean?
+  darkMode  Boolean? @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

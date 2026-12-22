@@ -12,6 +12,7 @@ import type { Playlist, Song, Tag, SpotifyTrack } from '@power-playlist/shared';
 import SongFilter from './SongFilter.vue';
 import Modal from './Modal.vue';
 import * as spotifyApi from '../services/spotifyApiClient';
+import { SpotifyAuthError } from '../services/spotifyApiClient';
 
 // Props
 const props = defineProps<{
@@ -97,7 +98,13 @@ const playlistStats = computed(() => {
   if (songs.length === 0) {
     return {
       majorityClass: 'N/A',
-      tagUsage: [],
+      tagUsage: [] as ({ id: number; name: string; color: string; count: number })[],
+      weightCounts: {
+        light: 0,
+        normal: 0,
+        heavy: 0,
+        none: 0,
+      },
     };
   }
 
@@ -145,10 +152,8 @@ const playlistStats = computed(() => {
   };
 
   songs.forEach(song => {
-    if (song.usesWeights) {
-      if (song.weightCategory) {
-        weightCounts[song.weightCategory]++;
-      }
+    if (song.usesWeights && song.weightCategory) {
+      weightCounts[song.weightCategory]++;
     } else {
       weightCounts.none++;
     }
@@ -422,6 +427,9 @@ async function handleUpdateSpotifyPlaylist() {
     closeSpotifyUpdateModal();
   } catch (error: any) {
     console.error('Failed to sync Spotify playlist:', error);
+    if (error instanceof SpotifyAuthError) {
+      spotifyStore.setConnected(false);
+    }
     notificationsStore.showNotification(
       error?.message || 'Failed to sync Spotify playlist',
       'error'
@@ -451,15 +459,18 @@ async function handleOverwriteLocalWithSpotify() {
         continue;
       }
 
-      const newSongId = await songsStore.addSong({
-        name: track.name,
-        durationSeconds: track.durationSeconds,
-        spotifyId: track.id,
-        albumArtUrl: track.images[0]?.url,
-        classIds: [],
-        tagIds: [],
-        usesWeights: false,
-      });
+      const newSongId = await songsStore.addSong(
+        {
+          name: track.name,
+          durationSeconds: track.durationSeconds,
+          spotifyId: track.id,
+          albumArtUrl: track.images[0]?.url,
+          classIds: [],
+          tagIds: [],
+          usesWeights: false,
+        },
+        { skipSync: true }
+      );
 
       const resolvedSong = newSongId
         ? songsStore.getSongById(newSongId)
@@ -501,6 +512,9 @@ async function handleOverwriteLocalWithSpotify() {
     closeSpotifyOverwriteModal();
   } catch (error: any) {
     console.error('Failed to overwrite local playlist from Spotify:', error);
+    if (error instanceof SpotifyAuthError) {
+      spotifyStore.setConnected(false);
+    }
     notificationsStore.showNotification(
       error?.message || 'Failed to overwrite local playlist from Spotify',
       'error'

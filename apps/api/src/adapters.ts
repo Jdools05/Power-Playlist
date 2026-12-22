@@ -16,10 +16,14 @@ import {
 } from '@power-playlist/shared';
 
 export const toSharedUser = (user: PrismaUser): User => ({
-  ...user,
-  darkMode: user.darkMode ?? undefined,
+  id: user.id,
+  name: user.name,
+  email: user.email,
   avatarUrl: user.avatarUrl ?? undefined,
+  darkMode: user.darkMode ?? undefined,
   spotifyConnected: !!user.spotifyUserId,
+  createdAt: user.createdAt,
+  updatedAt: user.updatedAt,
 });
 
 export const toSharedPlaylist = (

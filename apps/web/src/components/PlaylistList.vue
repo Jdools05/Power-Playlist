@@ -26,6 +26,8 @@ const selectedSpotifyPlaylistId = ref<string | null>(null);
 const loadingSpotifyPlaylists = ref(false);
 const spotifyPlaylistsError = ref('');
 const isImporting = ref(false);
+const importProgressText = ref('');
+const cancelImportRequested = ref(false);
 
 // Events emitted to parent component
 const emit = defineEmits<{
@@ -85,8 +87,18 @@ async function openSpotifyImportModal() {
 }
 
 function closeSpotifyImportModal() {
+  if (isImporting.value) {
+    cancelImportRequested.value = true;
+    return;
+  }
   showSpotifyImportModal.value = false;
   selectedSpotifyPlaylistId.value = null;
+  importProgressText.value = '';
+}
+
+function cancelImport() {
+  cancelImportRequested.value = true;
+  importProgressText.value = 'Cancelling...';
 }
 
 async function loadImportableSpotifyPlaylists() {
@@ -97,24 +109,16 @@ async function loadImportableSpotifyPlaylists() {
   try {
     const result = await spotifyApi.getUserPlaylists(50, 0);
     const linkedSpotifyIds = importedSpotifyPlaylistIds.value;
-    const copyableChecks = await Promise.all(
-      result.playlists.map(async (playlist) => {
-        try {
-          await spotifyApi.getPlaylistTracks(playlist.id, 1, 0);
-          return playlist;
-        } catch {
-          return null;
-        }
-      })
-    );
-    spotifyPlaylists.value = copyableChecks.filter(
-      (p): p is SpotifyPlaylist => p !== null && !linkedSpotifyIds.has(p.id)
+    spotifyPlaylists.value = result.playlists.filter(
+      (p) => !linkedSpotifyIds.has(p.id)
     );
   } catch (error: any) {
     if (error instanceof SpotifyAuthError) {
+      spotifyStore.setConnected(false);
       spotifyPlaylistsError.value = error.message;
+      notificationsStore.showNotification(error.message, 'error');
     } else {
-      spotifyPlaylistsError.value = 'Failed to load Spotify playlists';
+      spotifyPlaylistsError.value = error?.message || 'Failed to load Spotify playlists';
     }
   } finally {
     loadingSpotifyPlaylists.value = false;
@@ -152,10 +156,17 @@ async function handleImportSelectedPlaylist() {
   }
 
   isImporting.value = true;
+  cancelImportRequested.value = false;
+  importProgressText.value = 'Fetching playlist tracks...';
   spotifyPlaylistsError.value = '';
 
   try {
     const spotifyTracks = await fetchAllPlaylistTracks(spotifyPlaylist.id);
+    if (cancelImportRequested.value) {
+      notificationsStore.showNotification('Playlist import cancelled', 'error');
+      return;
+    }
+
     const existingSongsBySpotifyId = new Map(
       songsStore.songs
         .filter(song => song.spotifyId)
@@ -164,23 +175,34 @@ async function handleImportSelectedPlaylist() {
 
     let createdSongs = 0;
     let reusedSongs = 0;
+    let processed = 0;
 
     for (const track of spotifyTracks) {
+      if (cancelImportRequested.value) {
+        break;
+      }
+
+      processed += 1;
+      importProgressText.value = `Importing ${processed} / ${spotifyTracks.length} tracks...`;
+
       const existingSong = existingSongsBySpotifyId.get(track.id);
       if (existingSong?.id) {
         reusedSongs += 1;
         continue;
       }
 
-      const newSongId = await songsStore.addSong({
-        name: track.name,
-        durationSeconds: track.durationSeconds,
-        spotifyId: track.id,
-        albumArtUrl: track.images[0]?.url,
-        classIds: [],
-        tagIds: [],
-        usesWeights: false,
-      });
+      const newSongId = await songsStore.addSong(
+        {
+          name: track.name,
+          durationSeconds: track.durationSeconds,
+          spotifyId: track.id,
+          albumArtUrl: track.images[0]?.url,
+          classIds: [],
+          tagIds: [],
+          usesWeights: false,
+        },
+        { skipSync: true }
+      );
 
       const resolvedSong = newSongId
         ? songsStore.getSongById(newSongId)
@@ -192,9 +214,21 @@ async function handleImportSelectedPlaylist() {
       }
     }
 
+    if (cancelImportRequested.value) {
+      if (authStore.isAuthenticated && createdSongs > 0) {
+        await songsStore.syncToServer();
+      }
+      notificationsStore.showNotification(
+        `Import cancelled after ${processed} tracks (${createdSongs} new songs saved).`,
+        'error'
+      );
+      return;
+    }
+
     // Ensure newly created songs are persisted on server before creating
     // a server-backed playlist, then remap IDs from current store state.
     if (authStore.isAuthenticated && createdSongs > 0) {
+      importProgressText.value = 'Syncing imported songs...';
       await songsStore.syncToServer();
     }
 
@@ -218,13 +252,20 @@ async function handleImportSelectedPlaylist() {
       `Imported "${spotifyPlaylist.name}" (${createdSongs} new songs, ${reusedSongs} existing)`,
       'success'
     );
+    isImporting.value = false;
     closeSpotifyImportModal();
   } catch (error: any) {
     console.error('Failed to import Spotify playlist:', error);
-    spotifyPlaylistsError.value = error?.message || 'Failed to import Spotify playlist';
-    notificationsStore.showNotification('Failed to import Spotify playlist', 'error');
+    if (error instanceof SpotifyAuthError) {
+      spotifyStore.setConnected(false);
+    }
+    const message = error?.message || 'Failed to import Spotify playlist';
+    spotifyPlaylistsError.value = message;
+    notificationsStore.showNotification(message, 'error');
   } finally {
     isImporting.value = false;
+    cancelImportRequested.value = false;
+    importProgressText.value = '';
   }
 }
 </script>
@@ -336,9 +377,17 @@ async function handleImportSelectedPlaylist() {
           </button>
         </div>
 
+        <div v-if="isImporting && importProgressText" class="modal-state" role="status" aria-live="polite">
+          {{ importProgressText }}
+        </div>
+
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" @click="closeSpotifyImportModal" :disabled="isImporting">
-            Cancel
+          <button
+            type="button"
+            class="btn-secondary"
+            @click="isImporting ? cancelImport() : closeSpotifyImportModal()"
+          >
+            {{ isImporting ? 'Cancel Import' : 'Cancel' }}
           </button>
           <button
             type="button"

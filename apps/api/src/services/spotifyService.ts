@@ -16,6 +16,40 @@ const SPOTIFY_API_BASE = 'https://api.spotify.com/v1';
  * - Consistent data transformation
  */
 
+export class SpotifyApiError extends Error {
+  public readonly statusCode: number;
+  public readonly code: string;
+
+  constructor(message: string, statusCode: number = 500, code: string = 'spotify_api_error') {
+    super(message);
+    this.name = 'SpotifyApiError';
+    this.statusCode = statusCode;
+    this.code = code;
+  }
+}
+
+function extractSpotifyErrorMessage(data: unknown): string {
+  if (typeof data === 'string' && data.trim()) {
+    return data.trim();
+  }
+  if (data && typeof data === 'object') {
+    const obj = data as Record<string, unknown>;
+    if (obj.error && typeof obj.error === 'object') {
+      const nested = (obj.error as Record<string, unknown>).message;
+      if (typeof nested === 'string' && nested.trim()) {
+        return nested.trim();
+      }
+    }
+    if (typeof obj.error === 'string' && obj.error.trim()) {
+      return obj.error.trim();
+    }
+    if (typeof obj.message === 'string' && obj.message.trim()) {
+      return obj.message.trim();
+    }
+  }
+  return 'Invalid request';
+}
+
 /**
  * Retry Configuration
  */
@@ -174,24 +208,25 @@ async function makeSpotifyRequest<T>(
 
     // Provide user-friendly error messages for non-retryable errors
     if (status === 401) {
-      throw new Error('Spotify authentication failed. Please reconnect your account.');
+      throw new SpotifyApiError('Spotify authentication failed. Please reconnect your account.', 401, 'spotify_unauthorized');
     } else if (status === 403) {
-      throw new Error('Access to this Spotify resource is forbidden.');
+      throw new SpotifyApiError('Access to this Spotify resource is forbidden.', 403, 'spotify_forbidden');
     } else if (status === 404) {
-      throw new Error('Spotify resource not found.');
+      throw new SpotifyApiError('Spotify resource not found.', 404, 'spotify_not_found');
     } else if (status === 429) {
       // Max retries exceeded
-      throw new Error('Spotify rate limit exceeded. Please try again later.');
+      throw new SpotifyApiError('Spotify rate limit exceeded. Please try again later.', 429, 'spotify_rate_limited');
     } else if (status && status >= 500 && status < 600) {
       // Max retries exceeded for server errors
-      throw new Error('Spotify service is temporarily unavailable. Please try again later.');
+      throw new SpotifyApiError('Spotify service is temporarily unavailable. Please try again later.', 502, 'spotify_unavailable');
     } else if (status && status >= 400 && status < 500) {
       // Other client errors
-      throw new Error(`Spotify API error: ${axiosError.response?.data || 'Invalid request'}`);
+      const detail = extractSpotifyErrorMessage(axiosError.response?.data);
+      throw new SpotifyApiError(`Spotify request failed: ${detail}`, status, 'spotify_bad_request');
     }
 
     // Generic error
-    throw new Error('Spotify API request failed. Please try again.');
+    throw new SpotifyApiError('Spotify API request failed. Please try again.', 502, 'spotify_request_failed');
   }
 }
 
@@ -246,20 +281,21 @@ async function makeSpotifyWriteRequest<T>(
     }
 
     if (status === 401) {
-      throw new Error('Spotify authentication failed. Please reconnect your account.');
+      throw new SpotifyApiError('Spotify authentication failed. Please reconnect your account.', 401, 'spotify_unauthorized');
     } else if (status === 403) {
-      throw new Error('Access to modify this Spotify playlist is forbidden.');
+      throw new SpotifyApiError('Access to modify this Spotify playlist is forbidden.', 403, 'spotify_forbidden');
     } else if (status === 404) {
-      throw new Error('Spotify playlist not found.');
+      throw new SpotifyApiError('Spotify playlist not found.', 404, 'spotify_not_found');
     } else if (status === 429) {
-      throw new Error('Spotify rate limit exceeded. Please try again later.');
+      throw new SpotifyApiError('Spotify rate limit exceeded. Please try again later.', 429, 'spotify_rate_limited');
     } else if (status && status >= 500 && status < 600) {
-      throw new Error('Spotify service is temporarily unavailable. Please try again later.');
+      throw new SpotifyApiError('Spotify service is temporarily unavailable. Please try again later.', 502, 'spotify_unavailable');
     } else if (status && status >= 400 && status < 500) {
-      throw new Error(`Spotify API error: ${axiosError.response?.data || 'Invalid request'}`);
+      const detail = extractSpotifyErrorMessage(axiosError.response?.data);
+      throw new SpotifyApiError(`Spotify request failed: ${detail}`, status, 'spotify_bad_request');
     }
 
-    throw new Error('Spotify API request failed. Please try again.');
+    throw new SpotifyApiError('Spotify API request failed. Please try again.', 502, 'spotify_request_failed');
   }
 }
 

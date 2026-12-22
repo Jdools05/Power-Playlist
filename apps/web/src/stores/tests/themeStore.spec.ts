@@ -77,15 +77,12 @@ describe('Theme Store', () => {
 
   it('toggles dark mode and saves to database', async () => {
     const themeStore = useThemeStore();
-    
-    // Simulate v-model changing it to true (dark mode)
-    themeStore.isDarkMode = true; 
+    expect(themeStore.isDarkMode).toBe(false);
+
     await themeStore.toggleDarkMode();
     expect(themeStore.isDarkMode).toBe(true);
     expect(db.settings.put).toHaveBeenCalledWith({ key: 'theme', value: 'dark' });
 
-    // Simulate v-model changing it to false (light mode)
-    themeStore.isDarkMode = false; 
     await themeStore.toggleDarkMode();
     expect(themeStore.isDarkMode).toBe(false);
     expect(db.settings.put).toHaveBeenCalledWith({ key: 'theme', value: 'light' });

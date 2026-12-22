@@ -94,21 +94,16 @@ const activeSection = computed(() => {
 onMounted(async () => {
   await authStore.fetchUser();
   
-  if (authStore.user) {
-    await playlistsStore.syncWithServer();
+  if (!authStore.isAuthenticated) {
+    await Promise.all([
+      playlistsStore.loadPlaylists(),
+      songsStore.loadAll(),
+      classesStore.loadClasses(),
+      tagsStore.loadTags(),
+    ]);
   } else {
-    await playlistsStore.loadPlaylists();
-  }
-  
-  await Promise.all([
-    songsStore.loadAll(),
-    classesStore.loadClasses(),
-    tagsStore.loadTags(),
-  ]);
-  
-  // Check Spotify connection if user is authenticated
-  if (authStore.isAuthenticated) {
-    await spotifyStore.checkConnection();
+    // authStore.fetchUser() already synced & hydrated server data and returned spotifyConnected
+    spotifyStore.setConnected(!!authStore.user?.spotifyConnected);
   }
   
   isInitialized.value = true;
@@ -118,7 +113,7 @@ watch(
   () => authStore.isAuthenticated,
   async (isAuthenticated, wasAuthenticated) => {
     if (isAuthenticated && !spotifyStore.lastChecked) {
-      await spotifyStore.checkConnection();
+      spotifyStore.setConnected(!!authStore.user?.spotifyConnected);
     }
 
     if (!isAuthenticated && wasAuthenticated) {

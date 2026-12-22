@@ -63,32 +63,53 @@ export async function disconnectSpotify(): Promise<void> {
 }
 
 /**
- * Handle API errors, particularly 401 Unauthorized and 403 Forbidden
+ * Handle API errors, particularly 401 Unauthorized, 403 Forbidden, and 429 Rate Limit
  */
+async function readErrorMessage(response: Response): Promise<string | null> {
+  try {
+    const data = await response.json();
+    if (data && typeof data.error === 'string' && data.error.trim()) {
+      return data.error.trim();
+    }
+    if (data && typeof data.message === 'string' && data.message.trim()) {
+      return data.message.trim();
+    }
+  } catch {
+    // Non-JSON or empty error body
+  }
+  return null;
+}
+
 async function handleApiError(response: Response): Promise<void> {
+  if (response.ok) {
+    return;
+  }
+
+  const serverMessage = await readErrorMessage(response);
+
   if (response.status === 401) {
-    throw new SpotifyAuthError('Spotify authentication required. Please reconnect.');
+    throw new SpotifyAuthError(
+      serverMessage || 'Spotify authentication required. Please reconnect your account in Settings.'
+    );
   }
-  
+
   if (response.status === 403) {
-    // Try to get the error message from response
-    try {
-      const data = await response.json();
-      throw new Error(data.error || 'Access to this Spotify resource is forbidden.');
-    } catch (e) {
-      throw new Error('Access to this Spotify resource is forbidden.');
-    }
+    throw new Error(serverMessage || 'Access to this Spotify resource is forbidden.');
   }
-  
-  if (!response.ok) {
-    // Try to get error message from response
-    try {
-      const data = await response.json();
-      throw new Error(data.error || `Spotify API error: ${response.statusText}`);
-    } catch (e) {
-      throw new Error(`Spotify API error: ${response.statusText}`);
-    }
+
+  if (response.status === 404) {
+    throw new Error(serverMessage || 'The requested Spotify resource could not be found.');
   }
+
+  if (response.status === 429) {
+    throw new Error(serverMessage || 'Spotify is rate limiting requests right now. Please try again shortly.');
+  }
+
+  if (response.status >= 500) {
+    throw new Error(serverMessage || 'Spotify is temporarily unavailable. Please try again later.');
+  }
+
+  throw new Error(serverMessage || 'Could not complete the Spotify request. Please try again.');
 }
 
 /**
