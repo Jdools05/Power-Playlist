@@ -395,7 +395,7 @@ function handleCancel() {
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.chip:hover:not(:disabled) {
+.chip:hover:not(:disabled):not(.selected) {
   background-color: var(--color-background-subtle);
   border-color: var(--color-border-strong);
 }

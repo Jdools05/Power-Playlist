@@ -15,6 +15,11 @@ const mockSong: Song = {
   updatedAt: new Date(),
 };
 
+const mockClasses = [
+  { id: 1, name: 'Dance2Fit', createdAt: new Date(), updatedAt: new Date() },
+  { id: 2, name: 'PiYo', createdAt: new Date(), updatedAt: new Date() },
+];
+
 const mockUpdateSong = vi.fn();
 vi.mock('../../stores', async (importOriginal) => {
     const actual = await importOriginal();
@@ -25,7 +30,7 @@ vi.mock('../../stores', async (importOriginal) => {
             updateSong: mockUpdateSong,
         }),
         useClassesStore: () => ({
-            classes: [],
+            classes: mockClasses,
         }),
         useTagsStore: () => ({
             tags: [],
@@ -61,6 +66,32 @@ describe('SongEdit.vue', () => {
       tagIds: [],
       usesWeights: true,
       weightCategory: 'heavy',
+    });
+  });
+
+  it('assigns a song to an exercise class when editing', async () => {
+    const wrapper = mount(SongEdit, {
+      props: { song: mockSong },
+    });
+
+    const danceClassButton = wrapper
+      .findAll('button.chip')
+      .find((button) => button.text() === 'Dance2Fit');
+    expect(danceClassButton).toBeDefined();
+
+    await danceClassButton!.trigger('click');
+    expect(danceClassButton!.classes()).toContain('selected');
+
+    await wrapper.find('form').trigger('submit.prevent');
+
+    expect(mockUpdateSong).toHaveBeenCalledWith(1, {
+      name: 'Test Song',
+      durationSeconds: 180,
+      spotifyId: undefined,
+      classIds: [1],
+      tagIds: [],
+      usesWeights: false,
+      weightCategory: undefined,
     });
   });
 });
